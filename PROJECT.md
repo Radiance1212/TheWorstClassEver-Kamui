@@ -148,8 +148,9 @@ Copy-Item .\src\PerfectVanish\bin\Release\PerfectVanish.dll "D:\steam\steamapps\
   `StudentStunComponent.ApplyStun`（私有）、`BeCatchedComponent.OnGetCatched`、
   `UnitMessageHandler.OnChalkHitRequest`、`SkillMessageHandler.OnTeacherBindStudentMessageResponse`
   四个补丁。粉笔、香蕉、剑、老师斩击、电击、抓捕、捆绑/押送、女老师绑人技能都会触发。
-- **写轮眼位置**：竖直放在触发者背后（背饰），正面朝伤害来源；无来源时朝人物 forward。
-  朝向通过 `SpawnFxSync` 的 `BornRotation`（Euler）同步给客户端，客户端不再面向相机。
+- **写轮眼位置/朝向**：竖直放在触发者背后（背饰），并对每个客户端朝向其本地镜头（billboard），
+  从任意观察角度都是正对的眼睛；不再按伤害来源定向。
+- `SpawnFxSync` 的 `BornRotation` 仍保留在协议里，但眼睛不再使用它。
   粉笔 / 抓捕 / 捆绑能拿到真实来源；香蕉/剑/电击走眩晕接口，拿不到攻击者，退回人物朝向。
 - **表现增强**：时缓 `0.35× / 0.6s`，压暗 `0.5`（本地屏幕叠加，触发者自己可见）。
 

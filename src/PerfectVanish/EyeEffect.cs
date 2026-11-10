@@ -226,7 +226,6 @@ namespace PerfectVanish
         private Unit _unit;
         private Canvas _canvas;
         private RawImage _image;
-        private Vector3 _facingEuler;
         private bool _normal;
         private float _start;
         private bool _dead;
@@ -263,7 +262,6 @@ namespace PerfectVanish
             burst._unit = unit;
             burst._canvas = canvas;
             burst._image = raw;
-            burst._facingEuler = facingEuler;
             burst._normal = normal;
             burst._start = Time.unscaledTime;
 
@@ -286,10 +284,11 @@ namespace PerfectVanish
             if (_normal)
             {
                 float dur = Mathf.Max(0.3f, ModConfig.NormalDuration.Value);
-                int frame = 1 + ((int)(t * 8f) % 5);
-                SetFrame(frame);
+                // Stay on one small, complete frame: no small-to-big growth in the normal phase.
+                SetFrame(3);
 
-                alpha = Mathf.Clamp01(t / 0.08f);
+                float pulse = 0.85f + 0.15f * (0.5f + 0.5f * Mathf.Sin(t * 7f));
+                alpha = Mathf.Clamp01(t / 0.08f) * pulse;
                 if (t > dur - 0.25f)
                     alpha *= Mathf.Clamp01((dur - t) / 0.25f);
 
@@ -301,7 +300,7 @@ namespace PerfectVanish
             }
             else
             {
-                int frame = Mathf.Clamp((int)(t * 30f), 0, EyeEffect.FrameTotal - 1);
+                int frame = Mathf.Clamp(3 + (int)(t * 30f), 3, EyeEffect.FrameTotal - 1);
                 SetFrame(frame);
 
                 alpha = 1f;
@@ -347,26 +346,25 @@ namespace PerfectVanish
             float diameter = Mathf.Max(0.25f, model * Mathf.Max(0.1f, ModConfig.EyeScale.Value));
             float quad = diameter / EyeEffect.EyeFill;
 
-            Vector3 facing = _facingEuler.sqrMagnitude > 0.0001f
-                ? Quaternion.Euler(_facingEuler) * Vector3.forward
-                : _unit.transform.forward;
+            // Behind the character's back, and always turned towards the local viewer so every
+            // client sees the pattern face-on instead of edge-on.
+            Vector3 back = -_unit.transform.forward;
+            back.y = 0f;
+            if (back.sqrMagnitude < 0.0004f) back = Vector3.back;
+            back.Normalize();
 
-            facing.y = 0f;
-            if (facing.sqrMagnitude < 0.0004f)
-            {
-                facing = _unit.transform.forward;
-                facing.y = 0f;
-            }
-            if (facing.sqrMagnitude < 0.0004f) facing = Vector3.forward;
-            facing.Normalize();
-
-            Vector3 behind = -facing;
             Vector3 ext = bounds.extents;
-            float support = Mathf.Abs(ext.x * behind.x) + Mathf.Abs(ext.y * behind.y) + Mathf.Abs(ext.z * behind.z);
+            float support = Mathf.Abs(ext.x * back.x) + Mathf.Abs(ext.y * back.y) + Mathf.Abs(ext.z * back.z);
 
-            transform.position = bounds.center + behind * (Mathf.Max(0.05f, support) + 0.05f);
-            transform.rotation = Quaternion.LookRotation(-facing, Vector3.up);
+            transform.position = bounds.center + back * (Mathf.Max(0.05f, support) + 0.05f);
             transform.localScale = Vector3.one * (quad / EyeEffect.Tile);
+
+            if (cam != null)
+            {
+                Vector3 toCam = transform.position - cam.transform.position;
+                if (toCam.sqrMagnitude > 0.0001f)
+                    transform.rotation = Quaternion.LookRotation(toCam, Vector3.up);
+            }
         }
 
         private Bounds ComputeBounds()
