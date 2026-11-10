@@ -22,7 +22,7 @@
 ## 安装（玩家）
 
 1. 下载 Releases 里的 `PerfectVanish-v0.1.0.zip`。
-2. 解压到游戏根目录，和 `Worst Class Ever.exe` 同级（覆盖 `BepInEx`、`winhttp.dll` 等）。
+2. 解压后把里面的文件复制到游戏根目录，和 `Worst Class Ever.exe` 同级（覆盖 `BepInEx`、`winhttp.dll` 等）。
 3. 启动游戏，进房间后按 **`F6`** 开启（默认关闭），按 **`F5`** 打开设置页。
 
 详细步骤和卸载见 [docs/INSTALL.md](docs/INSTALL.md)。

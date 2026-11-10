@@ -39,7 +39,7 @@ if (Test-Path $zip) { Remove-Item $zip -Force }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory(
-    $dist, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+    $dist, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
 
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
 "$hash  $(Split-Path -Leaf $zip)" | Set-Content -Path ($zip + ".sha256") -Encoding ASCII

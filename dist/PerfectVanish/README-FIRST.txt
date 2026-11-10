@@ -4,8 +4,8 @@ PerfectVanish / 完美虚化  v0.1.0
 安装（3 步）
 
 1. 关闭游戏。
-2. 把本文件夹里的所有内容解压/复制到游戏根目录，
-   和 "Worst Class Ever.exe" 同级（覆盖 BepInEx 等）。
+2. 把解压出来的所有文件（winhttp.dll、BepInEx 等）复制到游戏根目录，
+   和 "Worst Class Ever.exe" 同级；不要连外层文件夹一起复制。
    也可以双击 install.bat，按提示填游戏目录。
 3. 启动游戏，进房间后按 F6 开启，按 F5 打开设置。
 
