@@ -1,0 +1,91 @@
+# PerfectVanish / 完美虚化
+
+《我带过的最差一届》（Worst Class Ever，Steam AppID **5175310**）的 BepInEx 5 插件。
+粉笔/技能命中学生的瞬间触发「完美虚化」：取消控制、短暂无敌 + 加速，并伴随时缓、压暗、紫光和写轮眼表现。
+
+> 当前适配：正式版 **build 26557137**（Unity 2022.3.62f3 / Mono）。
+> 只支持 Steam 正式版；试玩版 API 不同，未适配。
+
+![写轮眼](docs/images/sharingan.png)
+
+![演示](docs/images/preview.png)
+
+## 功能
+
+- **普通虚化**：按下 `V` 进入，1.5 秒无敌 + ×1.2 加速，小写轮眼 + 低频音效。
+- **完美虚化**：按下后 0.3 秒内被控制才升级，3 秒无敌 + ×1.5 加速，大写轮眼放大 + 紫光 + 时缓；音效在原版/新素材之间随机。
+- **控制全覆盖**：粉笔、香蕉、剑、老师近战/斩击、电击、抓捕、捆绑/押送、女老师绑人技能都会触发。
+- **被控保护**：已经眩晕/被抓/被绑时按 `V` 无效，不会打断老师的挂人流程。
+- **多人可见**：写轮眼/紫光/时缓会在其他装了 mod 的客户端播放；没装 mod 的客户端会收到房主中继的文字通知。
+- **设置页**：`F5` 打开，可调开关、CD、触发键、判定窗口、普通/完美时长与倍率、单局次数、广播台词、作用范围。
+
+## 安装（玩家）
+
+1. 下载 Releases 里的 `PerfectVanish-v0.1.0.zip`。
+2. 解压到游戏根目录，和 `Worst Class Ever.exe` 同级（覆盖 `BepInEx`、`winhttp.dll` 等）。
+3. 启动游戏，进房间后按 **`F6`** 开启（默认关闭），按 **`F5`** 打开设置页。
+
+详细步骤和卸载见 [docs/INSTALL.md](docs/INSTALL.md)。
+
+## 按键
+
+| 键 | 作用 |
+| --- | --- |
+| `F5` | 设置页面 |
+| `F6` | 开/关整个 mod |
+| `V` | 普通虚化（Key / KeyCooldown 模式） |
+| `F7` | 切换模式：Auto → Key → KeyCooldown |
+| `F8` | 预览完美虚化（会给其他人广播） |
+| `F9` | HUD 开关 |
+| `F10` | 只发通知，不触发虚化（联机自检） |
+| `F11` | 本地预览写轮眼（调大小/位置） |
+
+## 从源码构建
+
+前置：
+
+- Windows + .NET SDK（含 .NET Framework 4.7.2 Targeting Pack）
+- 正式版游戏本体
+- 游戏根目录安装 BepInEx 5.4.23.4（本仓库 `dist/` 里带了一份）
+
+```powershell
+dotnet build .\src\PerfectVanish\PerfectVanish.csproj -c Release -p:GameDir="D:\steam\steamapps\common\Worst Class Ever"
+dotnet run --project .\tools\VerifyTargets -c Release -- "D:\steam\steamapps\common\Worst Class Ever\Worst Class Ever_Data\Managed\Assembly-CSharp.dll"
+```
+
+更完整的说明见 [docs/BUILD.md](docs/BUILD.md)。打包发布用：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.1.0
+```
+
+## 目录
+
+```
+src/PerfectVanish/     插件源码
+tools/IlDump/          反编译辅助
+tools/VerifyTargets/   游戏更新后校验 Harmony 目标
+tools/package.ps1      构建 + 打包 + SHA256
+dist/PerfectVanish/    运行时目录（BepInEx + 插件 + 素材）
+docs/                  安装、构建、发布说明
+```
+
+## 分发与创意工坊
+
+- **推荐**：GitHub Releases 发 zip；Steam 社区写一篇 **指南（Guide）** 放下载链接和安装步骤。
+- **Steam 创意工坊**：本作有原生 mod 框架（`WorstClassEver.Modding`，`manifest.json` + `IMod` 程序集），
+  但只实现了 Workshop 的**订阅/下载**，没有上传入口；而 BepInEx 插件必须装在游戏根目录，
+  Workshop 内容会落到 `steamapps/workshop/content/5175310/...`，装不了 BepInEx。
+  **所以这个 BepInEx 版本不能直接上传创意工坊**，需要另做原生 ModAPI 移植。
+  详见 [docs/PUBLISH.md](docs/PUBLISH.md)。
+
+## 已知限制
+
+- 没装 mod 的客户端看不到写轮眼/紫光，也不会被时缓，只能收到文字通知（自定义表现必须在客户端有代码）。
+- 非房主客户端是本机拦截，房主仍然判定命中（房主权威）。
+- 游戏更新后签名可能变化，先跑 `tools/VerifyTargets`。
+
+## 许可
+
+代码 MIT；写轮眼图集/音效来自《火影忍者手游》素材的二创，**不在 MIT 范围内**，仅供非商业粉丝使用。
+详见 [LICENSE](LICENSE) 和 [THIRD-PARTY-NOTICES](dist/PerfectVanish/THIRD-PARTY-NOTICES.txt)。

@@ -1,0 +1,29 @@
+Third-party notices
+===================
+
+This package bundles the following components. They are not covered by the
+project's MIT license; each remains under its own license.
+
+BepInEx 5.4.23.4
+  https://github.com/BepInEx/BepInEx
+  LGPL-2.1
+
+HarmonyX / 0Harmony
+  https://github.com/BepInEx/HarmonyX
+  MIT
+
+MonoMod / MonoMod.Utils / MonoMod.RuntimeDetour
+  https://github.com/MonoMod/MonoMod
+  MIT
+
+Mono.Cecil (+ Mdb/Pdb/Rocks)
+  https://github.com/jbevain/cecil
+  MIT
+
+Unity Doorstop (winhttp.dll, doorstop_config.ini)
+  https://github.com/NeighTools/UnityDoorstop
+  MIT
+
+PerfectVanish source code: MIT (see LICENSE in the repository).
+Sharingan atlas/audio: fan-made derivatives of Naruto Mobile footage,
+not MIT licensed; non-commercial fan use only.

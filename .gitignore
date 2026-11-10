@@ -1,0 +1,20 @@
+# Build output
+src/**/bin/
+src/**/obj/
+tools/**/bin/
+tools/**/obj/
+
+# Local scratch / reverse-engineering dumps
+analysis/
+deliverables/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+
+# OS / logs
+Thumbs.db
+.DS_Store
+*.log
