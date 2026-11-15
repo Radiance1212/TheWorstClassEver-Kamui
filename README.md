@@ -74,11 +74,10 @@ docs/                  安装、构建、发布说明
 ## 分发与创意工坊
 
 - **推荐**：GitHub Releases 发 zip；Steam 社区写一篇 **指南（Guide）** 放下载链接和安装步骤。
-- **Steam 创意工坊**：本作有原生 mod 框架（`WorstClassEver.Modding`，`manifest.json` + `IMod` 程序集），
-  但只实现了 Workshop 的**订阅/下载**，没有上传入口；而 BepInEx 插件必须装在游戏根目录，
-  Workshop 内容会落到 `steamapps/workshop/content/5175310/...`，装不了 BepInEx。
-  **所以这个 BepInEx 版本不能直接上传创意工坊**，需要另做原生 ModAPI 移植。
-  详见 [docs/PUBLISH.md](docs/PUBLISH.md)。
+- **Steam 创意工坊**：本作有原生 mod 框架（`WorstClassEver.Modding`，`mod.json` + `IMod` 程序集）。
+  BepInEx 版不能直接上传；仓库里另有原生版（`src/PerfectVanish.Native`）和成品
+  `deliverables/workshop/PerfectVanish`，用官方 `WorstClassEver.WorkshopUploader.exe` 发布。
+  详见 [docs/WORKSHOP.md](docs/WORKSHOP.md)。
 
 ## 已知限制
 

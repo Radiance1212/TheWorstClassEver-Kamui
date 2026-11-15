@@ -1,0 +1,15 @@
+{
+  "id": "perfectvanish",
+  "name": "PerfectVanish",
+  "author": "PerfectVanish",
+  "version": "0.1.2",
+  "supportedGameVersion": "1.0.0",
+  "description": "Perfect Vanish: press V to phase, a hit within 0.3s upgrades it to a perfect vanish with the Sharingan, purple glow and slow motion. Host-authoritative numbers; normal/perfect lines are local to each modded client.",
+  "apiVersion": 1,
+  "assembly": "PerfectVanishNative.dll",
+  "entryType": "PerfectVanish.NativeEntry",
+  "tags": ["Gameplay"],
+  "affectsNetworkMessages": true,
+  "conflictsWith": [],
+  "dependencies": []
+}
