@@ -33,8 +33,29 @@ namespace PerfectVanish
         private static ulong _roundLocalUid;
 
         private static readonly List<ulong> Whitelist = new List<ulong>();
+        public const int ConfigIdA = 990010;
+        public const int ConfigIdB = 990011;
+        public const int ConfigIdC = 990012;
+        public const int ConfigRequestId = 990013;
+
         private static readonly Dictionary<ulong, float> _remoteProtectedUntil = new Dictionary<ulong, float>();
-        private static readonly Dictionary<ulong, float> _relayAt = new Dictionary<ulong, float>();
+        private static float _hostConfigUntil = -1f;
+        private static float _nextConfigSend;
+        private static float _nextConfigRequest;
+
+        /// <summary>
+        /// A client may only hide its local stun when the host is known to have the mod and
+        /// therefore also suppressed the server-side broadcast. Otherwise we would show a
+        /// standing/moving player while everyone else sees a knocked-down one.
+        /// </summary>
+        public static bool CanHideLocalStun
+        {
+            get
+            {
+                if (NetManager.Instance.IsHost()) return true;
+                return Time.unscaledTime < _hostConfigUntil;
+            }
+        }
         private static string _whitelistRaw;
 
         public static bool Invincible => Time.unscaledTime < InvincibleUntil;
@@ -129,7 +150,7 @@ namespace PerfectVanish
             if (scope == ScopeMode.LocalPlayer)
                 return unit.isLocalPlayer;
             if (scope == ScopeMode.AnyStudent)
-                return unit.IsStudent && unit.isPlayer;
+                return unit.isPlayer && (unit.IsStudent || unit.IsTeacher);
 
             RefreshWhitelist();
             if (Whitelist.Count == 0) return false;
@@ -148,28 +169,114 @@ namespace PerfectVanish
         }
 
         /// <summary>
-        /// Host-only protection for another player's student. The host suppresses the control
-        /// and broadcasts the eye/line, so the student is immune even without the mod installed.
-        /// Speed and screen visuals cannot be applied to a remote client, only the control block.
+        /// Host side: a modded client's vanish is only visual on that client, so the host must
+        /// also swallow the control. The client's normal/perfect FX request doubles as the
+        /// "I am phasing" claim; the host keeps the UID protected for that duration.
         /// </summary>
-        private static bool TryProtectRemote(Unit unit, Vector3? sourcePosition)
-        {
-            if (!NetManager.Instance.IsHost()) return false;
+        public static void MarkRemoteProtected(ulong uid, float duration)        {
+            if (uid == 0UL || !ModConfig.Enabled.Value) return;
+            if (!NetManager.Instance.IsHost()) return;
 
-            float now = Time.unscaledTime;
-            ulong uid = unit.UID;
-
-            if (_remoteProtectedUntil.TryGetValue(uid, out float until) && now < until)
-                return true;
-
-            _remoteProtectedUntil[uid] = now + Mathf.Max(0.5f, ModConfig.PerfectDuration.Value);
-            BroadcastEye(unit, sourcePosition);
-            Announce(unit, true, false);
-            Plugin.Log.LogInfo($"[Vanish] remote vanish for uid {uid}");
-            return true;
+            float until = Time.unscaledTime + Mathf.Max(0.2f, duration);
+            if (_remoteProtectedUntil.TryGetValue(uid, out float old) && old >= until) return;
+            _remoteProtectedUntil[uid] = until;
+            Plugin.Log.LogInfo($"[Vanish] remote protection marked uid={uid} for {duration:F2}s");
         }
 
-        private static void RefreshWhitelist()        {
+        private static bool IsRemoteProtected(ulong uid)
+        {
+            return _remoteProtectedUntil.TryGetValue(uid, out float until) && Time.unscaledTime < until;
+        }
+
+        /// <summary>Host pushes its gameplay numbers so member panels cannot desync the room.</summary>
+        public static void TickHostConfig()
+        {
+            if (NetManager.Instance.IsHost())
+            {
+                if (Time.unscaledTime < _nextConfigSend) return;
+                _nextConfigSend = Time.unscaledTime + 10f;
+                SendHostConfig();
+                return;
+            }
+
+            // Client: keep asking until the host answers, then stop until the values expire.
+            if (Time.unscaledTime < _hostConfigUntil) return;
+            if (Time.unscaledTime < _nextConfigRequest) return;
+            _nextConfigRequest = Time.unscaledTime + 5f;
+
+            try
+            {
+                var manager = UnitManager.Instance;
+                if (manager == null) return;
+                FxManager.Instance.SpawnFxSync(ConfigRequestId, Vector3.zero, Vector3.zero, manager.localPlayerUID, null);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Vanish] config request failed: " + e.Message);
+            }
+        }
+
+        public static void SendHostConfig()
+        {
+            if (!ModConfig.Enabled.Value || !NetManager.Instance.IsHost()) return;
+
+            try
+            {
+                var manager = UnitManager.Instance;
+                if (manager == null) return;
+                ulong hostUid = manager.localPlayerUID;
+
+                FxManager.Instance.SpawnFxSync(ConfigIdA, Vector3.zero, new Vector3(
+                    ModConfig.Cooldown.Value,
+                    ModConfig.NormalDuration.Value,
+                    ModConfig.NormalSpeedMultiplier.Value), hostUid, null);
+
+                FxManager.Instance.SpawnFxSync(ConfigIdB, Vector3.zero, new Vector3(
+                    ModConfig.PerfectDuration.Value,
+                    ModConfig.PerfectSpeedMultiplier.Value,
+                    ModConfig.PerfectWindow.Value), hostUid, null);
+
+                FxManager.Instance.SpawnFxSync(ConfigIdC, Vector3.zero, new Vector3(
+                    ModConfig.PerfectUsesPerRound.Value,
+                    ModConfig.SlowScale.Value,
+                    ModConfig.SlowDuration.Value), hostUid, null);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Vanish] config send failed: " + e.Message);
+            }
+        }
+
+        public static void ReceiveHostConfig(int id, Vector3 value)
+        {
+            if (NetManager.Instance.IsHost()) return;
+
+            _hostConfigUntil = Time.unscaledTime + 15f;
+
+            if (id == ConfigIdA)
+            {
+                ModConfig.Cooldown.Value = value.x;
+                ModConfig.NormalDuration.Value = value.y;
+                ModConfig.NormalSpeedMultiplier.Value = value.z;
+            }
+            else if (id == ConfigIdB)
+            {
+                ModConfig.PerfectDuration.Value = value.x;
+                ModConfig.PerfectSpeedMultiplier.Value = value.y;
+                ModConfig.PerfectWindow.Value = value.z;
+            }
+            else if (id == ConfigIdC)
+            {
+                ModConfig.PerfectUsesPerRound.Value = Mathf.Max(0, Mathf.RoundToInt(value.x));
+                ModConfig.SlowScale.Value = Mathf.Clamp(value.y, 0.05f, 1f);
+                ModConfig.SlowDuration.Value = Mathf.Max(0f, value.z);
+            }
+
+            Plugin.Log.LogInfo($"[Vanish] host config applied (id {id})");
+        }
+
+        private static void RefreshWhitelist()
+        {
             string raw = ModConfig.SteamIds.Value ?? string.Empty;
             if (raw == _whitelistRaw) return;
             _whitelistRaw = raw;
@@ -184,18 +291,33 @@ namespace PerfectVanish
         /// <summary>Called when a control effect is about to land on <paramref name="unit"/>. True = swallow it.</summary>
         public static bool TryNegateHit(Unit unit, Vector3? sourcePosition = null)
         {
+            if (unit == null) return false;
+
+            if (!unit.isLocalPlayer)
+            {
+                // The host is the authority: only suppress a remote unit when that client
+                // announced a vanish through the FX channel.
+                if (!NetManager.Instance.IsHost()) return false;
+                if (IsRemoteProtected(unit.UID))
+                {
+                    Plugin.Log.LogInfo("[Vanish] remote protected, control swallowed");
+                    return true;
+                }
+                return false;
+            }
+
+            if (unit.isLocalPlayer && !CanHideLocalStun)
+            {
+                Plugin.Log.LogInfo("[Vanish] host mod not confirmed; keeping stun visible to stay in sync");
+                return false;
+            }
+
             if (!IsTarget(unit)) return false;
 
             if (IsControlled(unit))
             {
                 Plugin.Log.LogInfo("[Vanish] already controlled, vanish skipped");
                 return false;
-            }
-
-            if (!unit.isLocalPlayer)
-            {
-                if (!NetManager.Instance.IsHost()) return false;
-                return TryProtectRemote(unit, sourcePosition);
             }
 
             if (Invincible)
@@ -245,8 +367,11 @@ namespace PerfectVanish
             if (local != null)
             {
                 Vector3 facing = EyeFacing(local, null);
-                EyeEffect.PlayNormal(local, facing, true);
-                EyeEffect.PlayNormalSoundAt(local.transform.position + Vector3.up * 1.2f);
+                if (ModConfig.ShowEye.Value)
+                {
+                    EyeEffect.PlayNormal(local, facing, true);
+                    EyeEffect.PlayNormalSoundAt(local.transform.position + Vector3.up * 1.2f);
+                }
                 BroadcastNormalEye(local, facing);
             }
 
@@ -358,9 +483,9 @@ namespace PerfectVanish
         }
 
         /// <summary>
-        /// Host only: push a short notification to every client through the game's own
-        /// ElevatorTip message, so even unmodded players get the "wait, what?" moment.
-        /// Normal and perfect have separate lines and separate throttles.
+        /// Normal: local-only line. Perfect: every modded client formats the trigger with its
+        /// own design and shows it locally (see AnnounceSpectator); no host relay.
+        /// F10 (force) is the only path that still broadcasts, for connectivity testing.
         /// </summary>
         private static void Announce(Unit unit, bool perfect, bool force = false)
         {
@@ -378,12 +503,6 @@ namespace PerfectVanish
 
             try
             {
-                if (!NetManager.Instance.IsHost())
-                {
-                    Plugin.Log.LogInfo("[Vanish] announce skipped (not host)");
-                    return;
-                }
-
                 float now = Time.unscaledTime;
                 float cooldown = force ? 0f : Mathf.Max(0f, ModConfig.CueCooldown.Value);
                 float last = perfect ? _lastPerfectAnnounce : _lastNormalAnnounce;
@@ -396,19 +515,52 @@ namespace PerfectVanish
                 if (perfect) _lastPerfectAnnounce = now;
                 else _lastNormalAnnounce = now;
 
-                string name = null;
-                var role = unit.GetData<RoleData>();
-                if (role != null) name = role.NetData.Name;
-                if (string.IsNullOrEmpty(name)) name = "???";
-
-                string text = string.Format(format, name);
-                RoomManager.Instance.BroadcastToAll(new ElevatorTip_S2C { text = text });
-                Plugin.Log.LogInfo("[Vanish] announcement sent: " + text);
+                string text = FormatAnnounce(unit, format);
+                if (force)
+                {
+                    RoomManager.Instance.BroadcastToAll(new ElevatorTip_S2C { text = text });
+                    Plugin.Log.LogInfo("[Vanish] test broadcast: " + text);
+                }
+                else
+                {
+                    Hud.Toast(text);
+                    Plugin.Log.LogInfo("[Vanish] local announce: " + text);
+                }
             }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("[Vanish] announce failed: " + e.Message);
             }
+        }
+
+        /// <summary>Perfect FX received: each client prints its own configured line locally.</summary>
+        public static void AnnounceSpectator(Unit unit)
+        {
+            if (!ModConfig.AnnouncePerfect.Value) return;
+            string format = ModConfig.AnnounceFormatPerfect.Value;
+            if (string.IsNullOrEmpty(format) || unit == null) return;
+
+            try
+            {
+                float now = Time.unscaledTime;
+                if (now - _lastPerfectAnnounce < Mathf.Max(0f, ModConfig.CueCooldown.Value)) return;
+                _lastPerfectAnnounce = now;
+
+                Hud.Toast(FormatAnnounce(unit, format));
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Vanish] spectator announce failed: " + e.Message);
+            }
+        }
+
+        private static string FormatAnnounce(Unit unit, string format)
+        {
+            string name = null;
+            var role = unit.GetData<RoleData>();
+            if (role != null) name = role.NetData.Name;
+            if (string.IsNullOrEmpty(name)) name = "???";
+            return string.Format(format, name);
         }
 
         /// <summary>
@@ -418,7 +570,9 @@ namespace PerfectVanish
         /// </summary>
         private static void BroadcastEye(Unit unit, Vector3? sourcePosition = null)
         {
-            if (!ModConfig.ShowEye.Value || unit == null) return;
+            // Always send: the host uses this packet as the "client is phasing" claim even when
+            // the local player turned the eye sprite off.
+            if (unit == null) return;
 
             try
             {
@@ -441,7 +595,7 @@ namespace PerfectVanish
 
         private static void BroadcastNormalEye(Unit unit, Vector3 facing)
         {
-            if (!ModConfig.ShowEye.Value || unit == null) return;
+            if (unit == null) return;
 
             try
             {
@@ -452,46 +606,6 @@ namespace PerfectVanish
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("[Vanish] normal eye sync failed: " + e.Message);
-            }
-        }
-
-        /// <summary>
-        /// Host side relay: a modded client's eye sync arrives at the server, and the host
-        /// broadcasts the notification so unmodded clients see the trigger too.
-        /// </summary>
-        public static void RelayAnnounce(ulong creatorUid)
-        {
-            if (!ModConfig.AnnouncePerfect.Value) return;
-            string format = ModConfig.AnnounceFormatPerfect.Value;
-            if (string.IsNullOrEmpty(format)) return;
-
-            try
-            {
-                var manager = UnitManager.Instance;
-                if (manager == null) return;
-                if (creatorUid == manager.localPlayerUID) return; // host announces its own triggers
-
-                float now = Time.unscaledTime;
-                if (_relayAt.TryGetValue(creatorUid, out float last) && now - last < Mathf.Max(0f, ModConfig.CueCooldown.Value))
-                    return;
-                _relayAt[creatorUid] = now;
-
-                var unit = manager.GetUnitByUID(creatorUid);
-                string name = null;
-                if (unit != null)
-                {
-                    var role = unit.GetData<RoleData>();
-                    if (role != null) name = role.NetData.Name;
-                }
-                if (string.IsNullOrEmpty(name)) name = "???";
-
-                string text = string.Format(format, name);
-                RoomManager.Instance.BroadcastToAll(new ElevatorTip_S2C { text = text });
-                Plugin.Log.LogInfo("[Vanish] relayed announcement: " + text);
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning("[Vanish] relay announce failed: " + e.Message);
             }
         }
 

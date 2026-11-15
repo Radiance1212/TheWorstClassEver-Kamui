@@ -37,6 +37,7 @@ namespace PerfectVanish
         private static bool Prefix(StudentStunComponent __instance, bool isStun, EStunType stunType)
         {
             if (!isStun) return true;
+            if (!Vanish.CanHideLocalStun) return true;
             try
             {
                 if (Vanish.TryNegateHit(__instance.owner))
@@ -184,12 +185,12 @@ namespace PerfectVanish
     }
 
     /// <summary>
-    /// Server relay for client-triggered eyes: the sync request already reaches the host, so
-    /// the host also broadcasts the perfect line. Unmodded clients see the text, modded ones
-    /// see the eye.
+    /// The host is authoritative for controls. A modded client's normal/perfect FX request
+    /// doubles as "I am phasing": mark the UID so GetStun/ApplyStun/ink/taser/catch are
+    /// swallowed server-side instead of broadcasting a stun the client locally ignored.
     /// </summary>
     [HarmonyPatch(typeof(UnitMessageHandler), nameof(UnitMessageHandler.OnSpawnFxSyncRequest))]
-    internal static class EyeSyncRelayPatch
+    internal static class RemoteVanishMarkPatch
     {
         private static void Postfix(object[] __args)
         {
@@ -197,12 +198,25 @@ namespace PerfectVanish
             {
                 if (__args == null || __args.Length < 2) return;
                 var request = (SpawnFxSyncRequest_C2S)__args[1];
-                if (request.EffectId != EyeEffect.PerfectIdA && request.EffectId != EyeEffect.PerfectIdB) return;
-                Vanish.RelayAnnounce(request.CreaterUID);
+
+                var manager = UnitManager.Instance;
+                if (manager == null) return;
+                if (request.CreaterUID == manager.localPlayerUID) return;
+
+                if (request.EffectId == Vanish.ConfigRequestId)
+                {
+                    Vanish.SendHostConfig();
+                    return;
+                }
+
+                if (request.EffectId == EyeEffect.NormalId)
+                    Vanish.MarkRemoteProtected(request.CreaterUID, ModConfig.NormalDuration.Value + 0.35f);
+                else if (request.EffectId == EyeEffect.PerfectIdA || request.EffectId == EyeEffect.PerfectIdB)
+                    Vanish.MarkRemoteProtected(request.CreaterUID, ModConfig.PerfectDuration.Value + 0.35f);
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning("[Vanish] eye relay failed: " + e.Message);
+                Plugin.Log.LogWarning("[Vanish] remote mark failed: " + e.Message);
             }
         }
     }
@@ -284,6 +298,131 @@ namespace PerfectVanish
         }
     }
 
+    /// <summary>Teacher gets hit by student stuns (chalk/shock/etc.) through a separate component.</summary>
+    [HarmonyPatch(typeof(TeacherStunComponent), nameof(TeacherStunComponent.GetStun))]
+    internal static class TeacherStunGetPatch
+    {
+        private static bool Prefix(TeacherStunComponent __instance)
+        {
+            try
+            {
+                if (Vanish.TryNegateHit(__instance.owner))
+                {
+                    Plugin.Log.LogInfo("[Vanish] teacher stun swallowed");
+                    return false;
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError(e);
+            }
+            return true;
+        }
+    }
+
+    [HarmonyPatch(typeof(TeacherStunComponent), "ApplyStun")]
+    internal static class TeacherStunApplyPatch
+    {
+        private static bool Prefix(TeacherStunComponent __instance)
+        {
+            try
+            {
+                if (Vanish.TryNegateHit(__instance.owner))
+                {
+                    Plugin.Log.LogInfo("[Vanish] teacher ApplyStun swallowed");
+                    return false;
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError(e);
+            }
+            return true;
+        }
+    }
+
+    /// <summary>Banana peel makes the teacher slip; treat it as a control too.</summary>
+    [HarmonyPatch(typeof(TeacherStunComponent), nameof(TeacherStunComponent.GetSlip))]
+    internal static class TeacherSlipPatch
+    {
+        private static bool Prefix(TeacherStunComponent __instance)
+        {
+            try
+            {
+                if (Vanish.TryNegateHit(__instance.owner))
+                {
+                    Plugin.Log.LogInfo("[Vanish] teacher slip swallowed");
+                    return false;
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError(e);
+            }
+            return true;
+        }
+    }
+
+    /// <summary>Host side of ink: swallow before the ink state is broadcast to every client.</summary>
+    [HarmonyPatch(typeof(UnitMessageHandler), "OnInkHit")]
+    internal static class InkHitPatch
+    {
+        private static bool Prefix(object[] __args)
+        {
+            try
+            {
+                if (__args == null || __args.Length < 2) return true;
+                var hit = (InkHitMessage)__args[1];
+
+                var manager = UnitManager.Instance;
+                if (manager == null) return true;
+                var target = manager.GetUnitByUID(hit.targetUID);
+                if (target == null) return true;
+
+                if (Vanish.TryNegateHit(target))
+                {
+                    Plugin.Log.LogInfo("[Vanish] ink hit swallowed (host)");
+                    return false;
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError(e);
+            }
+            return true;
+        }
+    }
+
+    /// <summary>Host side of the taser/dart impact: suppress before the hit is replicated.</summary>
+    [HarmonyPatch(typeof(UnitMessageHandler), "OnTaserImpact")]
+    internal static class TaserImpactPatch
+    {
+        private static bool Prefix(object[] __args)
+        {
+            try
+            {
+                if (__args == null || __args.Length < 2) return true;
+                var impact = (TaserImpact_C2S)__args[1];
+
+                var manager = UnitManager.Instance;
+                if (manager == null) return true;
+                var target = manager.GetUnitByUID(impact.targetUID);
+                if (target == null) return true;
+
+                if (Vanish.TryNegateHit(target))
+                {
+                    Plugin.Log.LogInfo("[Vanish] taser impact swallowed (host)");
+                    return false;
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError(e);
+            }
+            return true;
+        }
+    }
+
     /// <summary>
     /// Receives the host's eye sync. Unknown cfg ids are harmless for unmodded clients (the game
     /// logs and skips them), while modded clients replace the default spawn with the eye.
@@ -294,6 +433,13 @@ namespace PerfectVanish
     {
         private static bool Prefix(int cfgID, Vector3 rotation, ulong owerUID)
         {
+            if (cfgID == Vanish.ConfigIdA || cfgID == Vanish.ConfigIdB || cfgID == Vanish.ConfigIdC)
+            {
+                Vanish.ReceiveHostConfig(cfgID, rotation);
+                return false;
+            }
+            if (cfgID == Vanish.ConfigRequestId) return false;
+
             bool normal = cfgID == EyeEffect.NormalId;
             bool perfect = cfgID == EyeEffect.PerfectIdA || cfgID == EyeEffect.PerfectIdB;
             if (!normal && !perfect) return true;
@@ -306,15 +452,16 @@ namespace PerfectVanish
                 {
                     if (normal)
                     {
-                        EyeEffect.PlayNormal(unit, rotation, false);
+                        if (ModConfig.ShowEye.Value) EyeEffect.PlayNormal(unit, rotation, false);
                         EyeEffect.PlayNormalSoundAt(unit.transform.position + Vector3.up * 1.2f);
                     }
                     else
                     {
-                        EyeEffect.Play(unit, rotation);
+                        if (ModConfig.ShowEye.Value) EyeEffect.Play(unit, rotation);
                         EyeEffect.PlayPerfectSoundAt(unit.transform.position + Vector3.up * 1.2f,
                             cfgID == EyeEffect.PerfectIdB);
                         Driver.PlayVisuals(unit, ModConfig.PerfectDuration.Value);
+                        Vanish.AnnounceSpectator(unit);
                     }
                 }
                 else if (unit == null)

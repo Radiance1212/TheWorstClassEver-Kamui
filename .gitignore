@@ -7,6 +7,8 @@ tools/**/obj/
 # Local scratch / reverse-engineering dumps
 analysis/
 deliverables/
+sdk/
+开发者套件_*.zip
 
 # IDE
 .vs/

@@ -560,6 +560,10 @@ namespace PerfectVanish
             slider.targetGraphic = handle;
             slider.value = value;
             slider.onValueChanged.AddListener(v => { if (!_refreshing) onChange(v); });
+
+            if (NetManager.Instance != null && !NetManager.Instance.IsHost())
+                slider.interactable = false;
+
             return slider;
         }
 

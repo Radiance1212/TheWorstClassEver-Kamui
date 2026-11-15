@@ -1,6 +1,6 @@
 # PerfectVanish — 项目说明
 
-《我带过的最差一届》正式版（Steam App ID 5175310，build 26557137，Unity 2022.3.62f3 / Mono）的 BepInEx 5 插件。
+《我带过的最差一届》正式版（Steam App ID 5175310，build 26587040，Unity 2022.3.62f3 / Mono）的 BepInEx 5 插件。
 粉笔命中学生的瞬间触发「完美虚化」：取消这次命中、短时间内无敌 + 加速，并带时缓 / 压暗 / 紫光表现；
 房主触发时，其他玩家会在其身上看到一圈写轮眼，同时全房间收到一条文字通知（不再生成烟雾）。
 
@@ -123,14 +123,14 @@ Copy-Item .\src\PerfectVanish\bin\Release\PerfectVanish.dll "D:\steam\steamapps\
 - 触发者本人看不到：走游戏自带的 `CreaterUID == localPlayerUID` 去重。
 - 图集与音效随包分发：`sharingan_atlas.png` / `sharingan.wav`。
 
-## 11.5 正式版移植（build 26545780 → 26557137）
+## 11.5 正式版移植（build 26545780 → 26587040）
 
 正式版把网络/实体 ID 从 `uint` 换成 `ulong`，并改了几个补丁目标：
 
 | 目标 | 试玩版（旧） | 正式版（当前） |
 | --- | --- | --- |
 | 实体/玩家 UID | `uint` | `ulong`（`LogicObject.UID`、`UnitManager.localPlayerUID`） |
-| 眩晕入口 | `GetStun(bool fromChalk)` | `GetStun(EStunType, float)`（build 26557137 起多了横向斩击减伤参数） |
+| 眩晕入口 | `GetStun(bool fromChalk)` | `GetStun(EStunType, float)`（build 26587040 起多了横向斩击减伤参数） |
 | 眩晕响应 | `OnResponseStunState(bool, bool)` | `OnResponseStunState(bool, EStunType)` |
 | 墨水瓶 | `ApplyInk(float, string)` | `ApplyInk(float, string, float?)` |
 | 找单位 | `GetUnitByUID(uint)` | `GetUnitByUID(ulong)` |
@@ -184,7 +184,7 @@ Copy-Item .\src\PerfectVanish\bin\Release\PerfectVanish.dll "D:\steam\steamapps\
   房主在 `OnSpawnFxSyncRequest` 后置补丁里用 `ElevatorTip` 中继一条完美台词。
   结果是：装 mod 的客户端看到写轮眼，没装 mod 的客户端看到文字。
 - `AnyStudent` 的“房主全保护”代码保留为手动配置选项（UI 不再循环到它），默认关闭。
-- 游戏更新到 **build 26557137**：`GetStun` / `OnResponseStunState` 新增
+- 游戏更新到 **build 26587040**：`GetStun` / `OnResponseStunState` 新增
   `horizontalSlashStunReduction` 参数，`VerifyTargets` 已同步。
 
 ## 11.10 观察者表现
@@ -192,12 +192,24 @@ Copy-Item .\src\PerfectVanish\bin\Release\PerfectVanish.dll "D:\steam\steamapps\
 - FX 接收端在生成写轮眼之后调用 `Driver.PlayVisuals(trigger, PerfectDuration)`：
   每个装了 mod 的观察者都会给触发者挂紫光，并在**自己本地**触发时缓 / 压暗。
 - 没装 mod 的客户端无法收到自定义写轮眼或时缓：游戏没有可复用的全局 `Time.timeScale`
-  消息或紫色光效通道，只能收到房主中继的 `ElevatorTip` 文字。
+  消息或紫色光效通道；播报也已改为本机显示，因此未装客户端没有文字。
+
+## 11.12 房主权威 / 播报拆分 / 老师适配（build 26587040）
+
+- 客户端虚化时把 `NormalId` / `PerfectId` FX 请求发给房主；房主按 UID 记保护窗口，
+  在 `GetStun`、`ApplyStun`、`OnChalkHitRequest`、`OnInkHit`、`OnTaserImpact`、绑定/抓捕入口吞掉控制，
+  不再广播“倒地”状态，解决“别人看你倒地、你自己能走”。
+- 客户端只有在收到房主配置后才隐藏本地眩晕（`CanHideLocalStun`），房主没装 mod 时不单方面隐藏，避免分叉。
+- 普通播报只在本地 `Hud.Toast`；完美播报由每个装了 mod 的客户端在收到 FX 后用**自己的** `AnnounceFormatPerfect` 本地显示。
+- 房主每 10 秒用私有 FX id `990010/990011/990012` 下发 CD、普通/完美时长与倍率、窗口、次数、时缓参数；
+  成员设置页滑条 `interactable=false`。
+- 老师：`IsTarget` 允许 `IsTeacher`；新增 `TeacherStunComponent.GetStun/GetSlip/ApplyStun` 与
+  `UnitMessageHandler.OnInkHit` / `OnTaserImpact` 的房主端拦截。
 
 ## 11.11 普通/完美双特效与音效
 
 - 新素材 `perfect_alt.wav`（7.45–8.45s，峰归一 0.72）与 `normal.wav`（8.25–9.55s 低频段，峰 0.55）。
-- 普通虚化：图集 1–5 帧循环的小眼睛（`NormalId = 990002`），持续 `NormalDuration`，本地 + 观察者
+- 普通虚化：图集第 3 帧固定小眼睛（`NormalId = 990002`），持续 `NormalDuration`，本地 + 观察者
   都显示并播放 `normal.wav`。
 - 完美虚化：大眼放大动画（`PerfectIdA = 990001` / `PerfectIdB = 990003`），音效在 `sharingan.wav`
   与 `perfect_alt.wav` 之间随机；观察者按 FX id 播放对应音效，并挂紫光/本地时缓。

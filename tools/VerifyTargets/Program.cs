@@ -17,6 +17,11 @@ class VerifyTargets
         Check(module, "StudentStunComponent", "GetStun", "System.Void", "EStunType", "System.Single");
         Check(module, "StudentStunComponent", "OnResponseStunState", "System.Void", "System.Boolean", "EStunType", "System.Single");
         CheckAny(module, "StudentStunComponent", "ApplyStun", "System.Void", "System.Single", "System.Single");
+        CheckAny(module, "TeacherStunComponent", "GetStun", "System.Void");
+        CheckAny(module, "TeacherStunComponent", "GetSlip", "System.Void");
+        CheckAny(module, "TeacherStunComponent", "ApplyStun", "System.Void", "System.Single");
+        CheckAny(module, "UnitMessageHandler", "OnInkHit", "System.Void", "Mirror.NetworkConnectionToClient", "InkHitMessage");
+        CheckAny(module, "UnitMessageHandler", "OnTaserImpact", "System.Void", "Mirror.NetworkConnectionToClient", "TaserImpact_C2S");
         Check(module, "CatchComponent", "CatchUnit", "System.Void", "Unit");
         Check(module, "BeCatchedComponent", "OnGetCatched", "System.Void", "Unit", "EUnitPartType", "System.Boolean");
         Check(module, "InkScreenComponent", "ApplyInk", "System.Void", "System.Single", "System.String", "System.Nullable`1<System.Single>");

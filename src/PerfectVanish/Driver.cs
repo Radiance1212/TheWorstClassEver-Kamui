@@ -45,6 +45,7 @@ namespace PerfectVanish
 
             VanishVisuals.SafetyRestore();
             Vanish.TickRound();
+            Vanish.TickHostConfig();
 
             if (InputWatcher.Down(ModConfig.MenuKey.Value)) SettingsPanel.Toggle();
             if (SettingsPanel.IsOpen) return;

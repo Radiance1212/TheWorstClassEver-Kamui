@@ -1,4 +1,4 @@
-PerfectVanish / 完美虚化  v0.1.1
+PerfectVanish / 完美虚化  v0.1.2
 ================================
 
 安装（3 步）
@@ -16,7 +16,7 @@ PerfectVanish / 完美虚化  v0.1.1
   F10 联机自检    F11 本地写轮眼预览
 
 要求
-  - Steam 正式版，build 26557137
+  - Steam 正式版，build 26587040
   - 只支持 Windows / BepInEx 5
 
 卸载
