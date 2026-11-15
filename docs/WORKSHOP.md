@@ -23,7 +23,19 @@ PerfectVanish\
    └─ normal.wav
 ```
 
-## 先在本地测
+## 本地实测结果（2026-11-15）
+
+原生包已在本机实机跑通：
+
+```
+[Mods] Loaded perfectvanish 0.1.2
+[Mod:perfectvanish] [Info] [Vanish] native Harmony patches applied (18 ok, 0 failed)
+[Mod:perfectvanish] [Info] [Vanish] native loaded  scope=LocalPlayer mode=Auto
+[Mod:perfectvanish] [Info] [Vanish] mod ON
+```
+
+说明 `mod.json`、DLL 入口、`0Harmony` 加载、`IMod.OnLoad`、F6 热键都正常。
+测试时用 `Mods/load-order.json` 的 `version: 2` 结构启用；正式上传由上传器管理，不需要手写。
 
 1. 暂时禁用 BepInEx 版（把 `BepInEx\plugins\PerfectVanish` 改名），避免两套补丁同时生效。
 2. 把 `deliverables\workshop\PerfectVanish` 整个复制到 `Worst Class Ever\Mods\PerfectVanish`。
