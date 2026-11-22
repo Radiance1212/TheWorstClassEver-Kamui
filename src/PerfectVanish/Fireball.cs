@@ -1,0 +1,263 @@
+using System;
+using System.Reflection;
+using UnityEngine;
+
+namespace PerfectVanish
+{
+    /// <summary>
+    /// Prototype fire-style skill. Uses a red sphere as the projectile and a short-lived
+    /// particle cloud as the explosion; both are placeholders until the real bubblegum model
+    /// and smoke item FX are wired in.
+    /// </summary>
+    internal static class Fireball
+    {
+        public const int SpawnFxId = 990020;
+        public const int BurstFxId = 990021;
+
+        private const float SphereRadius = 0.28f;
+        private static float _nextCast;
+
+        public static bool CanCast
+        {
+            get { return ModConfig.Enabled.Value && Time.unscaledTime >= _nextCast; }
+        }
+
+        public static void Cast()
+        {
+            if (!ModConfig.Enabled.Value) return;
+
+            if (!NetManager.Instance.IsHost())
+            {
+                Hud.Toast("火遁：原型版只有房主能释放");
+                return;
+            }
+
+            if (Time.unscaledTime < _nextCast)
+            {
+                Hud.Toast($"火遁冷却 {(_nextCast - Time.unscaledTime):F1}s");
+                return;
+            }
+
+            var player = UnitManager.Instance != null ? UnitManager.Instance.localPlayer : null;
+            if (player == null)
+            {
+                Hud.Toast("火遁：不在房间里");
+                return;
+            }
+
+            Vector3 dir = player.transform.forward;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) dir = Vector3.forward;
+            dir.Normalize();
+
+            Vector3 spawn = player.Position + Vector3.up * 1.15f + dir * 0.55f;
+            _nextCast = Time.unscaledTime + Mathf.Max(0.5f, ModConfig.FireballCooldown.Value);
+
+            SpawnProjectile(spawn, dir, player.UID, false);
+
+            try
+            {
+                Vector3 rot = Quaternion.LookRotation(dir, Vector3.up).eulerAngles;
+                FxManager.Instance.SpawnFxSync(SpawnFxId, spawn, rot, player.UID, null);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] spawn sync failed: " + e.Message);
+            }
+
+            Hud.Toast("火遁·豪火球（原型）");
+            Plugin.Log.LogInfo("[Fireball] cast");
+        }
+
+        public static void SpawnVisual(Vector3 position, Vector3 dirEuler, ulong ownerUid)
+        {
+            Vector3 dir = Quaternion.Euler(dirEuler) * Vector3.forward;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) dir = Vector3.forward;
+            SpawnProjectile(position, dir.normalized, ownerUid, true);
+        }
+
+        private static void SpawnProjectile(Vector3 position, Vector3 direction, ulong ownerUid, bool visualOnly)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = visualOnly ? "PV_Fireball_Remote" : "PV_Fireball";
+            go.transform.position = position;
+            go.transform.localScale = Vector3.one * 0.55f;
+
+            var col = go.GetComponent<Collider>();
+            if (col != null) col.enabled = false;
+
+            var renderer = go.GetComponent<Renderer>();
+            if (renderer != null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+                var mat = new Material(shader);
+                var red = new Color(1f, 0.08f, 0.02f, 1f);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", red);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", red);
+                if (mat.HasProperty("_EmissionColor"))
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", red * 2.5f);
+                }
+                renderer.material = mat;
+            }
+
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.35f, 0.1f);
+            light.range = 4f;
+            light.intensity = 2.5f;
+
+            var projectile = go.AddComponent<FireballProjectile>();
+            projectile.Direction = direction;
+            projectile.Speed = Mathf.Max(5f, ModConfig.FireballSpeed.Value);
+            projectile.OwnerUid = ownerUid;
+            projectile.VisualOnly = visualOnly;
+            projectile.MaxDistance = 40f;
+        }
+
+        public static void SpawnSmoke(Vector3 position)
+        {
+            try
+            {
+                var go = new GameObject("PV_FireballSmoke");
+                go.transform.position = position;
+
+                var ps = go.AddComponent<ParticleSystem>();
+                var main = ps.main;
+                main.duration = 0.5f;
+                main.loop = false;
+                main.startLifetime = 0.5f;
+                main.startSpeed = 1.2f;
+                main.startSize = 2.2f;
+                main.startColor = new Color(0.55f, 0.55f, 0.58f, 0.85f);
+                main.maxParticles = 400;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+                var emission = ps.emission;
+                emission.rateOverTime = 160f;
+
+                var shape = ps.shape;
+                shape.shapeType = ParticleSystemShapeType.Sphere;
+                shape.radius = 0.6f;
+
+                var renderer = go.GetComponent<ParticleSystemRenderer>();
+                if (renderer != null)
+                {
+                    var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                                 ?? Shader.Find("Particles/Standard Unlit")
+                                 ?? Shader.Find("Sprites/Default");
+                    var mat = new Material(shader);
+                    var gray = new Color(0.6f, 0.6f, 0.63f, 0.85f);
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", gray);
+                    if (mat.HasProperty("_Color")) mat.SetColor("_Color", gray);
+                    renderer.material = mat;
+                }
+
+                ps.Play();
+                UnityEngine.Object.Destroy(go, 1.1f);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] smoke failed: " + e.Message);
+            }
+        }
+
+        public static void Explode(Vector3 position, ulong ownerUid)
+        {
+            SpawnSmoke(position);
+
+            if (!NetManager.Instance.IsHost()) return;
+
+            StunTeachers(position);
+
+            try
+            {
+                FxManager.Instance.SpawnFxSync(BurstFxId, position, Vector3.zero, ownerUid, null);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] burst sync failed: " + e.Message);
+            }
+        }
+
+        private static void StunTeachers(Vector3 position)
+        {
+            try
+            {
+                var manager = UnitManager.Instance;
+                if (manager == null || manager.unitsDict == null) return;
+
+                float radius = Mathf.Max(1f, ModConfig.FireballRadius.Value);
+                float duration = Mathf.Max(0.5f, ModConfig.FireballStunDuration.Value);
+
+                foreach (var unit in manager.unitsDict.Values)
+                {
+                    if (unit == null || unit.IsDead || !unit.IsTeacher) continue;
+                    if (Vector3.Distance(unit.Position, position) > radius) continue;
+
+                    var stun = unit.GetComponent<TeacherStunComponent>();
+                    if (stun == null) continue;
+
+                    var method = typeof(TeacherStunComponent).GetMethod(
+                        "ApplyStun",
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+                    if (method != null)
+                        method.Invoke(stun, new object[] { duration });
+                    else
+                        stun.GetStun();
+
+                    Plugin.Log.LogInfo($"[Fireball] teacher stunned for {duration:F1}s");
+                    Hud.Toast($"火遁命中老师：眩晕 {duration:F1}s");
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] stun failed: " + e.Message);
+            }
+        }
+    }
+
+    internal class FireballProjectile : MonoBehaviour
+    {
+        public Vector3 Direction;
+        public float Speed;
+        public ulong OwnerUid;
+        public bool VisualOnly;
+        public float MaxDistance;
+
+        private float _travelled;
+
+        private void Update()
+        {
+            if (Direction.sqrMagnitude < 0.0001f) Direction = Vector3.forward;
+            Direction.Normalize();
+
+            float step = Speed * Time.deltaTime;
+            if (step <= 0f) return;
+
+            if (!VisualOnly)
+            {
+                if (Physics.SphereCast(transform.position, 0.28f, Direction, out RaycastHit hit, step + 0.05f,
+                        ~0, QueryTriggerInteraction.Ignore))
+                {
+                    var hitUnit = hit.collider.GetComponentInParent<Unit>();
+                    if (hitUnit == null || hitUnit.UID != OwnerUid)
+                    {
+                        Fireball.Explode(hit.point, OwnerUid);
+                        Destroy(gameObject);
+                        return;
+                    }
+                }
+            }
+
+            transform.position += Direction * step;
+            _travelled += step;
+
+            if (_travelled >= MaxDistance)
+                Destroy(gameObject);
+        }
+    }
+}

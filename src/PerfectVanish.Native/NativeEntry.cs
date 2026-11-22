@@ -29,13 +29,8 @@ namespace PerfectVanish
                 string cfg = Path.Combine(context.ConfigDirectory, "com.deepseek.perfectvanish.cfg");
                 ModConfig.Init(new BepInEx.Configuration.ConfigFile(cfg));
 
-                string harmony = Path.Combine(context.ModDirectory, "0Harmony.dll");
-                if (File.Exists(harmony))
-                {
-                    try { Assembly.LoadFrom(harmony); }
-                    catch (Exception e) { Plugin.Log.LogWarning("[Vanish] Harmony load: " + e.Message); }
-                }
-
+                // The game ships 0Harmony.dll as a host assembly; do NOT bundle a copy.
+                // The host has already loaded it before native mods are initialized.
                 ApplyPatches();
 
                 Driver.Ensure();

@@ -3,7 +3,7 @@
 BepInEx 版不能上工坊；这个目录是**原生 ModAPI 版**：
 
 - 入口：`PerfectVanish.NativeEntry : WorstClassEver.ModAPI.IMod`
-- 依赖：包内自带 `0Harmony.dll` / MonoMod，运行时从 Mod 目录加载
+- 依赖：游戏本体自带 `0Harmony.dll`（宿主程序集），包内**不能**再放一份；DLL 只引用它
 - 素材：`PerfectVanish\sharingan_atlas.png` 等
 - 配置：写到 `ModContext.ConfigDirectory`
 
@@ -13,9 +13,6 @@ BepInEx 版不能上工坊；这个目录是**原生 ModAPI 版**：
 PerfectVanish\
 ├─ mod.json
 ├─ PerfectVanishNative.dll
-├─ 0Harmony.dll
-├─ MonoMod.Utils.dll
-├─ MonoMod.RuntimeDetour.dll
 └─ PerfectVanish\
    ├─ sharingan_atlas.png
    ├─ sharingan.wav
@@ -28,13 +25,13 @@ PerfectVanish\
 原生包已在本机实机跑通：
 
 ```
-[Mods] Loaded perfectvanish 0.1.2
+[Mods] Loaded perfectvanish 0.1.3
 [Mod:perfectvanish] [Info] [Vanish] native Harmony patches applied (18 ok, 0 failed)
 [Mod:perfectvanish] [Info] [Vanish] native loaded  scope=LocalPlayer mode=Auto
 [Mod:perfectvanish] [Info] [Vanish] mod ON
 ```
 
-说明 `mod.json`、DLL 入口、`0Harmony` 加载、`IMod.OnLoad`、F6 热键都正常。
+说明 `mod.json`、DLL 入口、宿主 `0Harmony`、`IMod.OnLoad`、F6 热键都正常。
 测试时用 `Mods/load-order.json` 的 `version: 2` 结构启用；正式上传由上传器管理，不需要手写。
 
 1. 暂时禁用 BepInEx 版（把 `BepInEx\plugins\PerfectVanish` 改名），避免两套补丁同时生效。

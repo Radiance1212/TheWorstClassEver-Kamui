@@ -70,6 +70,12 @@ namespace PerfectVanish
         public static ConfigEntry<KeyCode> DebugEyeKey;
         public static ConfigEntry<bool> DebugMenuOnStart;
 
+        public static ConfigEntry<KeyCode> FireballKey;
+        public static ConfigEntry<float> FireballCooldown;
+        public static ConfigEntry<float> FireballSpeed;
+        public static ConfigEntry<float> FireballStunDuration;
+        public static ConfigEntry<float> FireballRadius;
+
         public static void Init(ConfigFile cfg)
         {
             Enabled = cfg.Bind("General", "Enabled", false,
@@ -137,6 +143,12 @@ namespace PerfectVanish
                 "Render the eye on yourself for tuning (position/size). Debug only.");
             DebugMenuOnStart = cfg.Bind("Debug", "MenuOnStart", false,
                 "Open the settings page once at launch (for UI testing).");
+
+            FireballKey = cfg.Bind("Fireball", "Key", KeyCode.R, "Prototype fireball key (host only).");
+            FireballCooldown = cfg.Bind("Fireball", "Cooldown", 5f, "Fireball cooldown in seconds.");
+            FireballSpeed = cfg.Bind("Fireball", "Speed", 24f, "Fireball travel speed.");
+            FireballStunDuration = cfg.Bind("Fireball", "StunDuration", 3f, "Teacher stun duration on hit (seconds).");
+            FireballRadius = cfg.Bind("Fireball", "Radius", 4f, "Explosion stun radius.");
         }
     }
 }

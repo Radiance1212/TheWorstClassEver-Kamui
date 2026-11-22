@@ -3,7 +3,7 @@
 《我带过的最差一届》（Worst Class Ever，Steam AppID **5175310**）的 BepInEx 5 插件。
 粉笔/技能命中学生的瞬间触发「完美虚化」：取消控制、短暂无敌 + 加速，并伴随时缓、压暗、紫光和写轮眼表现。
 
-> 当前适配：正式版 **build 26587040**（Unity 2022.3.62f3 / Mono）。
+> 当前适配：正式版 **build 26775687**（Unity 2022.3.62f3 / Mono）。
 > 只支持 Steam 正式版；试玩版 API 不同，未适配。
 
 ![写轮眼](docs/images/sharingan.png)
@@ -19,10 +19,11 @@
 - **多人同步**：客户端虚化会通知房主，房主在服务端吞掉控制，不会出现“自己能动、别人看你倒地”的分叉。
 - **数值房主权威**：CD、时长、倍率、判定窗口、次数由房主同步；成员设置页的数值滑条锁定。
 - **设置页**：`F5` 打开，可调开关、CD、触发键、判定窗口、普通/完美时长与倍率、单局次数、广播台词、作用范围。
+- **火遁原型**：按 `R` 发射红色球体，命中后 0.5 秒烟雾 + 老师眩晕（默认 3 秒）；详见 [docs/FIREBALL.md](docs/FIREBALL.md)。
 
 ## 安装（玩家）
 
-1. 下载 Releases 里的 `PerfectVanish-v0.1.2.zip`。
+1. 下载 Releases 里的 `PerfectVanish-v0.1.3.zip`。
 2. 解压后把里面的文件复制到游戏根目录，和 `Worst Class Ever.exe` 同级（覆盖 `BepInEx`、`winhttp.dll` 等）。
 3. 启动游戏，进房间后按 **`F6`** 开启（默认关闭），按 **`F5`** 打开设置页。
 
@@ -40,6 +41,7 @@
 | `F9` | HUD 开关 |
 | `F10` | 只发通知，不触发虚化（联机自检） |
 | `F11` | 本地预览写轮眼（调大小/位置） |
+| `R` | 火遁原型（房主） |
 
 ## 从源码构建
 
@@ -57,7 +59,7 @@ dotnet run --project .\tools\VerifyTargets -c Release -- "D:\steam\steamapps\com
 更完整的说明见 [docs/BUILD.md](docs/BUILD.md)。打包发布用：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.1.2
+powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.1.3
 ```
 
 ## 目录

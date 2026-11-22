@@ -9,6 +9,8 @@ analysis/
 deliverables/
 sdk/
 开发者套件_*.zip
+开发者套件_*/
+/0Harmony.dll
 
 # IDE
 .vs/

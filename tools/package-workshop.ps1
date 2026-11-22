@@ -24,9 +24,8 @@ New-Item -ItemType Directory -Force (Join-Path $pkg "PerfectVanish") | Out-Null
 Copy-Item (Join-Path $root "src\PerfectVanish.Native\bin\Release\PerfectVanishNative.dll") $pkg -Force
 Copy-Item (Join-Path $root "src\PerfectVanish.Native\mod.json") (Join-Path $pkg "mod.json") -Force
 
-Copy-Item (Join-Path $bepCore "0Harmony.dll") $pkg -Force
-Copy-Item (Join-Path $bepCore "MonoMod.Utils.dll") $pkg -Force
-Copy-Item (Join-Path $bepCore "MonoMod.RuntimeDetour.dll") $pkg -Force
+# Do NOT copy 0Harmony/MonoMod: the game ships 0Harmony.dll as a host assembly and the
+# uploader rejects a package that contains a host assembly copy.
 
 Copy-Item (Join-Path $assetsSrc "sharingan_atlas.png") (Join-Path $pkg "PerfectVanish") -Force
 Copy-Item (Join-Path $assetsSrc "sharingan.wav") (Join-Path $pkg "PerfectVanish") -Force

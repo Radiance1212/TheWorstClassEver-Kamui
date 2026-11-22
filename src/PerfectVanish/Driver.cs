@@ -55,6 +55,7 @@ namespace PerfectVanish
 
             if (InputWatcher.Down(ModConfig.ModeKey.Value)) CycleMode();
             if (InputWatcher.Down(ModConfig.ActivateKey.Value)) Vanish.PressKey();
+            if (InputWatcher.Down(ModConfig.FireballKey.Value)) Fireball.Cast();
             if (InputWatcher.Down(ModConfig.PreviewKey.Value)) Vanish.Activate(VanishKind.Perfect, null, true, null, false);
             if (InputWatcher.Down(ModConfig.HudKey.Value)) Hud.Visible = !Hud.Visible;
             if (InputWatcher.Down(KeyCode.F10)) Vanish.TestBroadcast();

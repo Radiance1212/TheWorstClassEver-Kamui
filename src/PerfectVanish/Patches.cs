@@ -431,8 +431,19 @@ namespace PerfectVanish
         new Type[] { typeof(int), typeof(Vector3), typeof(Vector3), typeof(ulong), typeof(Transform), typeof(FxManager.OnFxCreated) })]
     internal static class EyeSpawnPatch
     {
-        private static bool Prefix(int cfgID, Vector3 rotation, ulong owerUID)
+        private static bool Prefix(int cfgID, Vector3 pos, Vector3 rotation, ulong owerUID)
         {
+            if (cfgID == Fireball.SpawnFxId)
+            {
+                Fireball.SpawnVisual(pos, rotation, owerUID);
+                return false;
+            }
+            if (cfgID == Fireball.BurstFxId)
+            {
+                Fireball.SpawnSmoke(pos);
+                return false;
+            }
+
             if (cfgID == Vanish.ConfigIdA || cfgID == Vanish.ConfigIdB || cfgID == Vanish.ConfigIdC)
             {
                 Vanish.ReceiveHostConfig(cfgID, rotation);
