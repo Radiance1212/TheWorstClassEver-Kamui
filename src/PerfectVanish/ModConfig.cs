@@ -17,6 +17,13 @@ namespace PerfectVanish
         KeyCooldown = 2
     }
 
+    public enum FireballEffectVersion
+    {
+        Native = 0,
+        Unity = 1,
+        Both = 2
+    }
+
     /// <summary>All tunables. Written to BepInEx/config/com.deepseek.perfectvanish.cfg on first run.</summary>
     internal static class ModConfig
     {
@@ -75,6 +82,7 @@ namespace PerfectVanish
         public static ConfigEntry<float> FireballSpeed;
         public static ConfigEntry<float> FireballStunDuration;
         public static ConfigEntry<float> FireballRadius;
+        public static ConfigEntry<FireballEffectVersion> FireballEffect;
 
         public static void Init(ConfigFile cfg)
         {
@@ -149,6 +157,8 @@ namespace PerfectVanish
             FireballSpeed = cfg.Bind("Fireball", "Speed", 24f, "Fireball travel speed.");
             FireballStunDuration = cfg.Bind("Fireball", "StunDuration", 3f, "Teacher stun duration on hit (seconds).");
             FireballRadius = cfg.Bind("Fireball", "Radius", 4f, "Explosion stun radius.");
+            FireballEffect = cfg.Bind("Fireball", "EffectVersion", FireballEffectVersion.Both,
+                "Native = game bubblegum/smoke assets (visible to unmodded clients); Unity = red sphere + orange particles (modded only); Both = native for everyone plus Unity overlay.");
         }
     }
 }

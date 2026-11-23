@@ -13,9 +13,11 @@ namespace PerfectVanish
     {
         public const int SpawnFxId = 990020;
         public const int BurstFxId = 990021;
+        public const int NativeSmokeFxId = 100001;
 
         private const float SphereRadius = 0.28f;
         private static float _nextCast;
+        private static int _nativeBubbleFxId = -1;
 
         public static bool CanCast
         {
@@ -53,20 +55,24 @@ namespace PerfectVanish
             Vector3 spawn = player.Position + Vector3.up * 1.15f + dir * 0.55f;
             _nextCast = Time.unscaledTime + Mathf.Max(0.5f, ModConfig.FireballCooldown.Value);
 
+            var version = ModConfig.FireballEffect.Value;
             SpawnProjectile(spawn, dir, player.UID, false);
 
-            try
+            if (version != FireballEffectVersion.Native)
             {
-                Vector3 rot = Quaternion.LookRotation(dir, Vector3.up).eulerAngles;
-                FxManager.Instance.SpawnFxSync(SpawnFxId, spawn, rot, player.UID, null);
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning("[Fireball] spawn sync failed: " + e.Message);
+                try
+                {
+                    Vector3 rot = Quaternion.LookRotation(dir, Vector3.up).eulerAngles;
+                    FxManager.Instance.SpawnFxSync(SpawnFxId, spawn, rot, player.UID, null);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("[Fireball] spawn sync failed: " + e.Message);
+                }
             }
 
             Hud.Toast("火遁·豪火球（原型）");
-            Plugin.Log.LogInfo("[Fireball] cast");
+            Plugin.Log.LogInfo($"[Fireball] cast  fx={version}");
         }
 
         public static void SpawnVisual(Vector3 position, Vector3 dirEuler, ulong ownerUid)
@@ -129,9 +135,9 @@ namespace PerfectVanish
                 main.duration = 0.5f;
                 main.loop = false;
                 main.startLifetime = 0.5f;
-                main.startSpeed = 1.2f;
-                main.startSize = 2.2f;
-                main.startColor = new Color(0.55f, 0.55f, 0.58f, 0.85f);
+                main.startSpeed = 2.2f;
+                main.startSize = 2.4f;
+                main.startColor = new Color(1f, 0.35f, 0.05f, 0.9f);
                 main.maxParticles = 400;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
 
@@ -149,9 +155,9 @@ namespace PerfectVanish
                                  ?? Shader.Find("Particles/Standard Unlit")
                                  ?? Shader.Find("Sprites/Default");
                     var mat = new Material(shader);
-                    var gray = new Color(0.6f, 0.6f, 0.63f, 0.85f);
-                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", gray);
-                    if (mat.HasProperty("_Color")) mat.SetColor("_Color", gray);
+                    var orange = new Color(1f, 0.3f, 0.04f, 0.9f);
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", orange);
+                    if (mat.HasProperty("_Color")) mat.SetColor("_Color", orange);
                     renderer.material = mat;
                 }
 
@@ -166,20 +172,87 @@ namespace PerfectVanish
 
         public static void Explode(Vector3 position, ulong ownerUid)
         {
-            SpawnSmoke(position);
-
             if (!NetManager.Instance.IsHost()) return;
 
-            StunTeachers(position);
+            var version = ModConfig.FireballEffect.Value;
 
+            // Native game assets: these FX ids are spawned through the game's own FX channel,
+            // so even unmodded clients render the bubblegum ball / smoke grenade smoke.
+            if (version != FireballEffectVersion.Unity)
+                SpawnNativeBurst(position, ownerUid);
+
+            // Unity placeholder: modded clients only.
+            if (version != FireballEffectVersion.Native)
+            {
+                SpawnSmoke(position);
+
+                try
+                {
+                    FxManager.Instance.SpawnFxSync(BurstFxId, position, Vector3.zero, ownerUid, null);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("[Fireball] burst sync failed: " + e.Message);
+                }
+            }
+
+            StunTeachers(position);
+        }
+
+        private static void SpawnNativeBurst(Vector3 position, ulong ownerUid)
+        {
             try
             {
-                FxManager.Instance.SpawnFxSync(BurstFxId, position, Vector3.zero, ownerUid, null);
+                // 100001 is SmokeComponent.SmokeEffectID: the smoke grenade's own effect.
+                FxManager.Instance.SpawnFx(NativeSmokeFxId, position, Vector3.zero, ownerUid, null);
+                FxManager.Instance.SpawnFxSync(NativeSmokeFxId, position, Vector3.zero, ownerUid, null);
+
+                int bubbleFx = FindNativeBubbleFxId();
+                if (bubbleFx > 0)
+                {
+                    FxManager.Instance.SpawnFx(bubbleFx, position, Vector3.zero, ownerUid, null);
+                    FxManager.Instance.SpawnFxSync(bubbleFx, position, Vector3.zero, ownerUid, null);
+                }
+
+                Plugin.Log.LogInfo($"[Fireball] native burst smoke={NativeSmokeFxId} bubble={bubbleFx}");
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning("[Fireball] burst sync failed: " + e.Message);
+                Plugin.Log.LogWarning("[Fireball] native burst failed: " + e.Message);
             }
+        }
+
+        private static int FindNativeBubbleFxId()
+        {
+            if (_nativeBubbleFxId >= 0) return _nativeBubbleFxId;
+
+            _nativeBubbleFxId = 0;
+            try
+            {
+                var table = cfg.Tables.TbFx;
+                if (table == null) return _nativeBubbleFxId;
+
+                foreach (var fx in table.DataList)
+                {
+                    if (fx == null || string.IsNullOrEmpty(fx.AssetPath)) continue;
+
+                    string p = fx.AssetPath;
+                    if (p.IndexOf("Bubble", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        p.IndexOf("Balloon", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        p.IndexOf("Gum", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        _nativeBubbleFxId = fx.ID;
+                        Plugin.Log.LogInfo($"[Fireball] native bubble fx {fx.ID}: {p}");
+                        break;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] bubble fx lookup failed: " + e.Message);
+            }
+
+            return _nativeBubbleFxId;
         }
 
         private static void StunTeachers(Vector3 position)

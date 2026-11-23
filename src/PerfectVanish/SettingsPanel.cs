@@ -15,7 +15,7 @@ namespace PerfectVanish
         public static bool IsOpen => Instance != null && Instance._open;
 
         private const float PanelW = 960f;
-        private const float PanelH = 740f;
+        private const float PanelH = 940f;
 
         private GameObject _root;
         private GameObject _panel;
@@ -39,6 +39,13 @@ namespace PerfectVanish
         private InputField _normalLine;
         private InputField _perfectLine;
 
+        private Slider _fireballCooldown;
+        private Slider _fireballRadius;
+        private Slider _fireballStun;
+        private Slider _fireballSpeed;
+        private Button _fireballFxButton;
+        private Text _fireballFxLabel;
+
         private Text _cooldownValue;
         private Text _windowValue;
         private Text _normalDurationValue;
@@ -46,6 +53,10 @@ namespace PerfectVanish
         private Text _perfectDurationValue;
         private Text _perfectSpeedValue;
         private Text _usesValue;
+        private Text _fireballCooldownValue;
+        private Text _fireballRadiusValue;
+        private Text _fireballStunValue;
+        private Text _fireballSpeedValue;
 
         public static void Ensure()
         {
@@ -214,6 +225,11 @@ namespace PerfectVanish
             BuildNormalLine(9);
             BuildPerfectLine(10);
             BuildScope(11);
+            BuildFireballCooldown(12);
+            BuildFireballRadius(13);
+            BuildFireballStun(14);
+            BuildFireballSpeed(15);
+            BuildFireballEffect(16);
 
             var close = MakeButton(panel, "Close", "关闭", new Color(0.85f, 0.45f, 0.2f), () => SetOpen(false));
             SetRect((RectTransform)close.transform, PanelW - 160f, -(PanelH - 56f), 130f, 42f);
@@ -373,6 +389,82 @@ namespace PerfectVanish
             });
             SetRect((RectTransform)_scopeButton.transform, 352f, -(78f + index * 46f) - 4f, 360f, 38f);
             _scopeLabel = _scopeButton.GetComponentInChildren<Text>();
+        }
+
+        private void BuildFireballCooldown(int index)
+        {
+            RowLabel(index, "\u706B\u9041 CD\uFF08\u79D2\uFF09");
+            _fireballCooldown = MakeSlider(_panel.transform, index, 0.5f, 30f, ModConfig.FireballCooldown.Value, v =>
+            {
+                ModConfig.FireballCooldown.Value = Mathf.Round(v * 10f) / 10f;
+                UpdateValue(_fireballCooldownValue, ModConfig.FireballCooldown.Value.ToString("0.0") + " s");
+            });
+            _fireballCooldownValue = MakeValueText(index, ModConfig.FireballCooldown.Value.ToString("0.0") + " s");
+        }
+
+        private void BuildFireballRadius(int index)
+        {
+            RowLabel(index, "\u8303\u56F4\uFF08\u7C73\uFF09");
+            _fireballRadius = MakeSlider(_panel.transform, index, 1f, 10f, ModConfig.FireballRadius.Value, v =>
+            {
+                ModConfig.FireballRadius.Value = Mathf.Round(v * 10f) / 10f;
+                UpdateValue(_fireballRadiusValue, ModConfig.FireballRadius.Value.ToString("0.0") + " m");
+            });
+            _fireballRadiusValue = MakeValueText(index, ModConfig.FireballRadius.Value.ToString("0.0") + " m");
+        }
+
+        private void BuildFireballStun(int index)
+        {
+            RowLabel(index, "\u7729\u6655\u65F6\u957F\uFF08\u79D2\uFF09");
+            _fireballStun = MakeSlider(_panel.transform, index, 0.5f, 10f, ModConfig.FireballStunDuration.Value, v =>
+            {
+                ModConfig.FireballStunDuration.Value = Mathf.Round(v * 10f) / 10f;
+                UpdateValue(_fireballStunValue, ModConfig.FireballStunDuration.Value.ToString("0.0") + " s");
+            });
+            _fireballStunValue = MakeValueText(index, ModConfig.FireballStunDuration.Value.ToString("0.0") + " s");
+        }
+
+        private void BuildFireballSpeed(int index)
+        {
+            RowLabel(index, "\u98DE\u884C\u901F\u5EA6");
+            _fireballSpeed = MakeSlider(_panel.transform, index, 5f, 50f, ModConfig.FireballSpeed.Value, v =>
+            {
+                ModConfig.FireballSpeed.Value = Mathf.Round(v);
+                UpdateValue(_fireballSpeedValue, ModConfig.FireballSpeed.Value.ToString("0"));
+            });
+            _fireballSpeedValue = MakeValueText(index, ModConfig.FireballSpeed.Value.ToString("0"));
+        }
+
+        private void BuildFireballEffect(int index)
+        {
+            RowLabel(index, "\u706B\u9041\u7279\u6548\u7248\u672C");
+            _fireballFxButton = MakeButton(_panel.transform, "FireballFx", FireballFxText(),
+                new Color(0.16f, 0.22f, 0.33f), () =>
+                {
+                    var next = (FireballEffectVersion)(((int)ModConfig.FireballEffect.Value + 1) % 3);
+                    ModConfig.FireballEffect.Value = next;
+                    RefreshFireballFxLabel();
+                });
+            SetRect((RectTransform)_fireballFxButton.transform, 352f, -(78f + index * 46f) - 4f, 360f, 38f);
+            _fireballFxLabel = _fireballFxButton.GetComponentInChildren<Text>();
+
+            if (NetManager.Instance != null && !NetManager.Instance.IsHost())
+                _fireballFxButton.interactable = false;
+        }
+
+        private static string FireballFxText()
+        {
+            switch (ModConfig.FireballEffect.Value)
+            {
+                case FireballEffectVersion.Native: return "\u539F\u7248\u7D20\u6750";
+                case FireballEffectVersion.Unity: return "Unity \u7279\u6548";
+                default: return "\u4E24\u8005\u90FD\u5F00";
+            }
+        }
+
+        private void RefreshFireballFxLabel()
+        {
+            if (_fireballFxLabel != null) _fireballFxLabel.text = FireballFxText();
         }
 
         private static string ScopeText()

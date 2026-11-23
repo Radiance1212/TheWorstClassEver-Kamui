@@ -90,5 +90,9 @@
       <HintPath>$(GameManaged)\UnityEngine.PhysicsModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Luban.Runtime">
+      <HintPath>$(GameManaged)\Luban.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 </Project>
