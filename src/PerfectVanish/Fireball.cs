@@ -18,6 +18,7 @@ namespace PerfectVanish
         private const float SphereRadius = 0.28f;
         private static float _nextCast;
         private static int _nativeBubbleFxId = -1;
+        private static int _balloonUnitId = -1;
 
         public static bool CanCast
         {
@@ -47,12 +48,24 @@ namespace PerfectVanish
                 return;
             }
 
-            Vector3 dir = player.transform.forward;
-            dir.y = 0f;
+            Vector3 dir;
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                // Screen-centre aim: gives free vertical/horizontal aiming instead of the
+                // character's fixed forward.
+                Ray ray = cam.ScreenPointToRay(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f));
+                dir = ray.direction;
+            }
+            else
+            {
+                dir = player.transform.forward;
+            }
+
             if (dir.sqrMagnitude < 0.0001f) dir = Vector3.forward;
             dir.Normalize();
 
-            Vector3 spawn = player.Position + Vector3.up * 1.15f + dir * 0.55f;
+            Vector3 spawn = player.Position + Vector3.up * 1.15f + dir * 0.6f;
             _nextCast = Time.unscaledTime + Mathf.Max(0.5f, ModConfig.FireballCooldown.Value);
 
             var version = ModConfig.FireballEffect.Value;
@@ -78,7 +91,6 @@ namespace PerfectVanish
         public static void SpawnVisual(Vector3 position, Vector3 dirEuler, ulong ownerUid)
         {
             Vector3 dir = Quaternion.Euler(dirEuler) * Vector3.forward;
-            dir.y = 0f;
             if (dir.sqrMagnitude < 0.0001f) dir = Vector3.forward;
             SpawnProjectile(position, dir.normalized, ownerUid, true);
         }
@@ -132,12 +144,12 @@ namespace PerfectVanish
 
                 var ps = go.AddComponent<ParticleSystem>();
                 var main = ps.main;
-                main.duration = 0.5f;
+                main.duration = 0.3f;
                 main.loop = false;
-                main.startLifetime = 0.5f;
-                main.startSpeed = 2.2f;
-                main.startSize = 2.4f;
-                main.startColor = new Color(1f, 0.35f, 0.05f, 0.9f);
+                main.startLifetime = 0.35f;
+                main.startSpeed = 2.0f;
+                main.startSize = 2.0f;
+                main.startColor = new Color(1f, 0.72f, 0.08f, 0.9f);
                 main.maxParticles = 400;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
 
@@ -155,14 +167,14 @@ namespace PerfectVanish
                                  ?? Shader.Find("Particles/Standard Unlit")
                                  ?? Shader.Find("Sprites/Default");
                     var mat = new Material(shader);
-                    var orange = new Color(1f, 0.3f, 0.04f, 0.9f);
+                    var orange = new Color(1f, 0.7f, 0.06f, 0.9f);
                     if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", orange);
                     if (mat.HasProperty("_Color")) mat.SetColor("_Color", orange);
                     renderer.material = mat;
                 }
 
                 ps.Play();
-                UnityEngine.Object.Destroy(go, 1.1f);
+                UnityEngine.Object.Destroy(go, 0.7f);
             }
             catch (Exception e)
             {
@@ -214,12 +226,83 @@ namespace PerfectVanish
                     FxManager.Instance.SpawnFxSync(bubbleFx, position, Vector3.zero, ownerUid, null);
                 }
 
-                Plugin.Log.LogInfo($"[Fireball] native burst smoke={NativeSmokeFxId} bubble={bubbleFx}");
+                int balloonUnit = FindBalloonUnitId();
+                if (balloonUnit > 0)
+                {
+                    var unit = UnitManager.Instance.CreateUnitAuto(
+                        balloonUnit, position + Vector3.up * 0.6f, Quaternion.identity.eulerAngles, null);
+
+                    var balloon = unit != null ? unit.GetComponent<BalloonComponent>() : null;
+                    if (balloon != null)
+                    {
+                        var localOp = typeof(BalloonComponent).GetProperty(
+                            "IsLocalOperator", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        bool isLocalOperator = localOp != null && (bool)localOp.GetValue(balloon);
+
+                        if (isLocalOperator)
+                        {
+                            var burst = typeof(BalloonComponent).GetMethod(
+                                "Burst", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                            burst?.Invoke(balloon, new object[] { null, position });
+                        }
+                        else
+                        {
+                            // Spawned units have no creator UID, so Burst() would early-out.
+                            // CommitBurst applies the native burst and broadcasts it.
+                            var roundsProp = typeof(BalloonComponent).GetProperty(
+                                "CompletedRounds", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                            int rounds = roundsProp != null ? (int)roundsProp.GetValue(balloon) : 0;
+
+                            var msg = new BalloonBurst_S2C
+                            {
+                                balloonUID = balloon.owner != null ? balloon.owner.UID : 0UL,
+                                position = position,
+                                chargeStage = rounds
+                            };
+                            var commit = typeof(BalloonComponent).GetMethod(
+                                "CommitBurst", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                            commit?.Invoke(balloon, new object[] { msg, null });
+                        }
+
+                        Plugin.Log.LogInfo($"[Fireball] native balloon unit {balloonUnit} burst");
+                    }
+                }
+
+                Plugin.Log.LogInfo($"[Fireball] native burst smoke={NativeSmokeFxId} bubble={bubbleFx} balloon={balloonUnit}");
             }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("[Fireball] native burst failed: " + e.Message);
             }
+        }
+
+        private static int FindBalloonUnitId()
+        {
+            if (_balloonUnitId >= 0) return _balloonUnitId;
+
+            _balloonUnitId = 0;
+            try
+            {
+                var table = cfg.Tables.TbUnit;
+                if (table == null) return _balloonUnitId;
+
+                foreach (var unit in table.DataList)
+                {
+                    if (unit == null) continue;
+                    if (unit.SubType == (int)EUnitSubType.Balloon)
+                    {
+                        _balloonUnitId = unit.Id;
+                        Plugin.Log.LogInfo($"[Fireball] balloon unit id {unit.Id}: {unit.ModelPath}");
+                        break;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] balloon unit lookup failed: " + e.Message);
+            }
+
+            return _balloonUnitId;
         }
 
         private static int FindNativeBubbleFxId()

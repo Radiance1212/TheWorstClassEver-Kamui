@@ -1,4 +1,4 @@
-# 火遁（0.1.4）
+# 火遁（0.1.5）
 
 按 `R`（可在 cfg 改）朝角色面朝方向发射一颗球体，碰到任意物体/角色后爆开：
 
@@ -10,7 +10,7 @@
 
 | 版本 | 表现 | 未装 mod 的人 |
 | --- | --- | --- |
-| `Native` 原版素材 | 游戏自带的烟雾弹烟雾 FX（`SmokeEffectID = 100001`）+ 按关键字查找的泡泡/气球 FX | 能看到（游戏原生 FX） |
+| `Native` 原版素材 | 游戏气球技能的 `Balloon` 单位模型（爆点生成并 Burst）+ 烟雾弹烟雾 `100001` | 能看到（游戏原生） |
 | `Unity` | 红色球体 + 橙红色爆炸粒子 | 看不到 |
 | `Both` 两者都开 | 原版 FX 给所有人 + Unity 粒子给装 mod 的人 | 能看到原版部分 |
 
@@ -43,7 +43,8 @@ EffectVersion = Both
 
 ## 已知占位
 
-- `Native` 版的泡泡/气球 FX 是从 `cfg.Tables.TbFx` 的 AssetPath 里按
-  `Bubble` / `Balloon` / `Gum` 关键字查找的，找不到时只播烟雾；
+- `Native` 版的球体/气球 FX 是从 `cfg.Tables.TbFx` 的 AssetPath 里按
+  `Bubble` / `Balloon` / `Gum` 关键字查找的；同时会按 `EUnitSubType.Balloon` 找气球单位，
+  爆点生成并调用该单位的 `Burst`。日志会打印 `balloon=<id>`；`balloon=0` 表示没找到单位；
 - 飞行的球体本身仍是 Unity 红色球体（原版素材只保证爆点可见）；
 - 老师眩晕目前由房主调用 `TeacherStunComponent.ApplyStun`，跨客户端同步还要实测。
