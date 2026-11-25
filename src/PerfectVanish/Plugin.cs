@@ -5,7 +5,7 @@ using HarmonyLib;
 
 namespace PerfectVanish
 {
-    [BepInPlugin(Guid, "Perfect Vanish", "0.1.5")]
+    [BepInPlugin(Guid, "Perfect Vanish", "0.1.6")]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.deepseek.perfectvanish";

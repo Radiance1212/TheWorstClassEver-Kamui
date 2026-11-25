@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Reflection;
 using UnityEngine;
 
@@ -13,12 +14,15 @@ namespace PerfectVanish
     {
         public const int SpawnFxId = 990020;
         public const int BurstFxId = 990021;
+        public const int SoundFxId = 990022;
         public const int NativeSmokeFxId = 100001;
 
         private const float SphereRadius = 0.28f;
         private static float _nextCast;
         private static int _nativeBubbleFxId = -1;
         private static int _balloonUnitId = -1;
+        private static AudioClip _explosionClip;
+        private static bool _explosionTried;
 
         public static bool CanCast
         {
@@ -69,7 +73,7 @@ namespace PerfectVanish
             _nextCast = Time.unscaledTime + Mathf.Max(0.5f, ModConfig.FireballCooldown.Value);
 
             var version = ModConfig.FireballEffect.Value;
-            SpawnProjectile(spawn, dir, player.UID, false);
+            SpawnProjectile(spawn, dir, player.UID, false, version != FireballEffectVersion.Native);
 
             if (version != FireballEffectVersion.Native)
             {
@@ -92,10 +96,10 @@ namespace PerfectVanish
         {
             Vector3 dir = Quaternion.Euler(dirEuler) * Vector3.forward;
             if (dir.sqrMagnitude < 0.0001f) dir = Vector3.forward;
-            SpawnProjectile(position, dir.normalized, ownerUid, true);
+            SpawnProjectile(position, dir.normalized, ownerUid, true, true);
         }
 
-        private static void SpawnProjectile(Vector3 position, Vector3 direction, ulong ownerUid, bool visualOnly)
+        private static void SpawnProjectile(Vector3 position, Vector3 direction, ulong ownerUid, bool visualOnly, bool visible)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = visualOnly ? "PV_Fireball_Remote" : "PV_Fireball";
@@ -119,6 +123,7 @@ namespace PerfectVanish
                     mat.SetColor("_EmissionColor", red * 2.5f);
                 }
                 renderer.material = mat;
+                renderer.enabled = visible;
             }
 
             var light = go.AddComponent<Light>();
@@ -126,6 +131,7 @@ namespace PerfectVanish
             light.color = new Color(1f, 0.35f, 0.1f);
             light.range = 4f;
             light.intensity = 2.5f;
+            light.enabled = visible;
 
             var projectile = go.AddComponent<FireballProjectile>();
             projectile.Direction = direction;
@@ -133,6 +139,80 @@ namespace PerfectVanish
             projectile.OwnerUid = ownerUid;
             projectile.VisualOnly = visualOnly;
             projectile.MaxDistance = 40f;
+        }
+
+        public static void PlayExplosionSound(Vector3 position)
+        {
+            if (!_explosionTried)
+            {
+                _explosionTried = true;
+                _explosionClip = LoadClip("fireball_explosion.wav");
+            }
+
+            if (_explosionClip == null) return;
+
+            try
+            {
+                AudioSource.PlayClipAtPoint(_explosionClip, position, 0.9f);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] sound failed: " + e.Message);
+            }
+        }
+
+        private static AudioClip LoadClip(string file)
+        {
+            try
+            {
+                string path = Path.Combine(BepInEx.Paths.PluginPath, "PerfectVanish", file);
+                if (!File.Exists(path)) return null;
+
+                byte[] bytes = File.ReadAllBytes(path);
+                if (bytes.Length < 44) return null;
+
+                int pos = 12;
+                int channels = 1, rate = 44100, bits = 16;
+                int dataOffset = -1, dataLength = 0;
+
+                while (pos + 8 <= bytes.Length)
+                {
+                    string id = System.Text.Encoding.ASCII.GetString(bytes, pos, 4);
+                    int size = BitConverter.ToInt32(bytes, pos + 4);
+
+                    if (id == "fmt " && pos + 16 <= bytes.Length)
+                    {
+                        channels = BitConverter.ToInt16(bytes, pos + 10);
+                        rate = BitConverter.ToInt32(bytes, pos + 12);
+                        bits = BitConverter.ToInt16(bytes, pos + 22);
+                    }
+                    else if (id == "data")
+                    {
+                        dataOffset = pos + 8;
+                        dataLength = Math.Min(size, bytes.Length - dataOffset);
+                        break;
+                    }
+
+                    pos += 8 + size + (size & 1);
+                }
+
+                if (dataOffset < 0 || bits != 16 || channels < 1) return null;
+
+                int count = dataLength / 2;
+                var samples = new float[count];
+                for (int i = 0; i < count; i++)
+                    samples[i] = BitConverter.ToInt16(bytes, dataOffset + i * 2) / 32768f;
+
+                var clip = AudioClip.Create("PV_FireballExplosion", count / channels, channels, rate, false);
+                clip.SetData(samples, 0);
+                Plugin.Log.LogInfo($"[Fireball] sound loaded ({clip.length:F2}s)");
+                return clip;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] sound load failed: " + e.Message);
+                return null;
+            }
         }
 
         public static void SpawnSmoke(Vector3 position)
@@ -188,6 +268,16 @@ namespace PerfectVanish
 
             var version = ModConfig.FireballEffect.Value;
 
+            PlayExplosionSound(position);
+            try
+            {
+                FxManager.Instance.SpawnFxSync(SoundFxId, position, Vector3.zero, ownerUid, null);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] sound sync failed: " + e.Message);
+            }
+
             // Native game assets: these FX ids are spawned through the game's own FX channel,
             // so even unmodded clients render the bubblegum ball / smoke grenade smoke.
             if (version != FireballEffectVersion.Unity)
@@ -235,36 +325,25 @@ namespace PerfectVanish
                     var balloon = unit != null ? unit.GetComponent<BalloonComponent>() : null;
                     if (balloon != null)
                     {
-                        var localOp = typeof(BalloonComponent).GetProperty(
-                            "IsLocalOperator", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                        bool isLocalOperator = localOp != null && (bool)localOp.GetValue(balloon);
+                        var roundsProp = typeof(BalloonComponent).GetProperty(
+                            "CompletedRounds", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        int rounds = roundsProp != null ? (int)roundsProp.GetValue(balloon) : 0;
 
-                        if (isLocalOperator)
+                        var msg = new BalloonBurst_S2C
                         {
-                            var burst = typeof(BalloonComponent).GetMethod(
-                                "Burst", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                            burst?.Invoke(balloon, new object[] { null, position });
-                        }
-                        else
-                        {
-                            // Spawned units have no creator UID, so Burst() would early-out.
-                            // CommitBurst applies the native burst and broadcasts it.
-                            var roundsProp = typeof(BalloonComponent).GetProperty(
-                                "CompletedRounds", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                            int rounds = roundsProp != null ? (int)roundsProp.GetValue(balloon) : 0;
+                            balloonUID = balloon.owner != null ? balloon.owner.UID : 0UL,
+                            position = position,
+                            chargeStage = rounds
+                        };
 
-                            var msg = new BalloonBurst_S2C
-                            {
-                                balloonUID = balloon.owner != null ? balloon.owner.UID : 0UL,
-                                position = position,
-                                chargeStage = rounds
-                            };
-                            var commit = typeof(BalloonComponent).GetMethod(
-                                "CommitBurst", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                            commit?.Invoke(balloon, new object[] { msg, null });
-                        }
+                        // Let the balloon model render for a moment, then burst it through the
+                        // native CommitBurst path so clients see the original pop/smoke.
+                        var delay = unit.gameObject.AddComponent<BalloonBurstDelay>();
+                        delay.Balloon = balloon;
+                        delay.Message = msg;
+                        delay.Delay = 0.18f;
 
-                        Plugin.Log.LogInfo($"[Fireball] native balloon unit {balloonUnit} burst");
+                        Plugin.Log.LogInfo($"[Fireball] native balloon unit {balloonUnit} burst scheduled");
                     }
                 }
 
@@ -373,6 +452,42 @@ namespace PerfectVanish
             {
                 Plugin.Log.LogWarning("[Fireball] stun failed: " + e.Message);
             }
+        }
+    }
+
+    internal class BalloonBurstDelay : MonoBehaviour
+    {
+        public BalloonComponent Balloon;
+        public BalloonBurst_S2C Message;
+        public float Delay = 0.18f;
+
+        private float _elapsed;
+        private bool _done;
+
+        private void Update()
+        {
+            if (_done) return;
+
+            _elapsed += Time.deltaTime;
+            if (_elapsed < Delay) return;
+
+            _done = true;
+            try
+            {
+                if (Balloon != null)
+                {
+                    var commit = typeof(BalloonComponent).GetMethod(
+                        "CommitBurst", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    commit?.Invoke(Balloon, new object[] { Message, null });
+                    Plugin.Log.LogInfo("[Fireball] native balloon CommitBurst");
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] balloon burst failed: " + e.Message);
+            }
+
+            Destroy(this);
         }
     }
 

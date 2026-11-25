@@ -433,6 +433,11 @@ namespace PerfectVanish
     {
         private static bool Prefix(int cfgID, Vector3 pos, Vector3 rotation, ulong owerUID)
         {
+            if (cfgID == Fireball.SoundFxId)
+            {
+                Fireball.PlayExplosionSound(pos);
+                return false;
+            }
             if (cfgID == Fireball.SpawnFxId)
             {
                 Fireball.SpawnVisual(pos, rotation, owerUID);
