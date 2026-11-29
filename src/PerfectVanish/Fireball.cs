@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using UnityEngine;
@@ -15,6 +16,7 @@ namespace PerfectVanish
         public const int SpawnFxId = 990020;
         public const int BurstFxId = 990021;
         public const int SoundFxId = 990022;
+        public const int RequestId = 990023;
         public const int NativeSmokeFxId = 100001;
 
         private const float SphereRadius = 0.28f;
@@ -23,7 +25,8 @@ namespace PerfectVanish
         private static int _balloonUnitId = -1;
         private static AudioClip _explosionClip;
         private static bool _explosionTried;
-        private static BalloonComponent _activeBalloon;
+        private static readonly Dictionary<ulong, BalloonComponent> _activeBalloons = new Dictionary<ulong, BalloonComponent>();
+        private static readonly Dictionary<ulong, float> _nextCastByUid = new Dictionary<ulong, float>();
 
         public static bool CanCast
         {
@@ -34,57 +37,76 @@ namespace PerfectVanish
         {
             if (!ModConfig.Enabled.Value) return;
 
-            if (!NetManager.Instance.IsHost())
+            var player = UnitManager.Instance != null ? UnitManager.Instance.localPlayer : null;
+            if (player == null)
             {
-                Hud.Toast("火遁：原型版只有房主能释放");
+                Hud.Toast("Fireball: not in a room");
                 return;
             }
 
             if (Time.unscaledTime < _nextCast)
             {
-                Hud.Toast($"火遁冷却 {(_nextCast - Time.unscaledTime):F1}s");
+                Hud.Toast($"Fireball CD {(_nextCast - Time.unscaledTime):F1}s");
                 return;
             }
 
-            var player = UnitManager.Instance != null ? UnitManager.Instance.localPlayer : null;
-            if (player == null)
-            {
-                Hud.Toast("火遁：不在房间里");
-                return;
-            }
-
-            Vector3 dir;
-            var cam = Camera.main;
-            if (cam != null)
-            {
-                // Screen-centre aim: gives free vertical/horizontal aiming instead of the
-                // character's fixed forward.
-                Ray ray = cam.ScreenPointToRay(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f));
-                dir = ray.direction;
-            }
-            else
-            {
-                dir = player.transform.forward;
-            }
-
-            if (dir.sqrMagnitude < 0.0001f) dir = Vector3.forward;
-            dir.Normalize();
-
+            Vector3 dir = GetAimDirection(player);
             Vector3 spawn = player.Position + Vector3.up * 1.15f + dir * 0.6f;
             _nextCast = Time.unscaledTime + Mathf.Max(0.5f, ModConfig.FireballCooldown.Value);
 
+            if (!NetManager.Instance.IsHost())
+            {
+                try
+                {
+                    Vector3 rot = Quaternion.LookRotation(dir, Vector3.up).eulerAngles;
+                    FxManager.Instance.SpawnFxSync(RequestId, spawn, rot, player.UID, null);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("[Fireball] request failed: " + e.Message);
+                }
+
+                Hud.Toast("Fireball");
+                Plugin.Log.LogInfo("[Fireball] request sent");
+                return;
+            }
+
+            ExecuteCast(player.UID, spawn, dir);
+        }
+
+        /// <summary>Host receives a modded client's request and runs the authoritative cast.</summary>
+        public static void HandleRequest(ulong ownerUid, Vector3 position, Vector3 direction)
+        {
+            if (!NetManager.Instance.IsHost() || !ModConfig.Enabled.Value) return;
+            if (ownerUid == 0UL) return;
+            if (direction.sqrMagnitude < 0.0001f) return;
+            if (!IsFinite(position) || !IsFinite(direction)) return;
+
+            direction.Normalize();
+
+            if (_nextCastByUid.TryGetValue(ownerUid, out float next) && Time.unscaledTime < next) return;
+            _nextCastByUid[ownerUid] = Time.unscaledTime + Mathf.Max(0.5f, ModConfig.FireballCooldown.Value);
+
+            var manager = UnitManager.Instance;
+            if (manager == null || manager.GetUnitByUID(ownerUid) == null) return;
+
+            ExecuteCast(ownerUid, position, direction);
+        }
+
+        private static void ExecuteCast(ulong ownerUid, Vector3 spawn, Vector3 dir)
+        {
             var version = ModConfig.FireballEffect.Value;
-            SpawnProjectile(spawn, dir, player.UID, false, version != FireballEffectVersion.Native);
+            SpawnProjectile(spawn, dir, ownerUid, false, version != FireballEffectVersion.Native);
 
             if (version != FireballEffectVersion.Unity)
-                SpawnNativeBalloon(spawn, dir, player.UID);
+                SpawnNativeBalloon(spawn, dir, ownerUid);
 
             if (version != FireballEffectVersion.Native)
             {
                 try
                 {
                     Vector3 rot = Quaternion.LookRotation(dir, Vector3.up).eulerAngles;
-                    FxManager.Instance.SpawnFxSync(SpawnFxId, spawn, rot, player.UID, null);
+                    FxManager.Instance.SpawnFxSync(SpawnFxId, spawn, rot, ownerUid, null);
                 }
                 catch (Exception e)
                 {
@@ -92,10 +114,34 @@ namespace PerfectVanish
                 }
             }
 
-            Hud.Toast("火遁·豪火球（原型）");
-            Plugin.Log.LogInfo($"[Fireball] cast  fx={version}");
+            var manager = UnitManager.Instance;
+            if (manager != null && ownerUid == manager.localPlayerUID)
+                Hud.Toast("Fireball");
+
+            Plugin.Log.LogInfo($"[Fireball] cast  owner={ownerUid} fx={version}");
         }
 
+        private static Vector3 GetAimDirection(Unit player)
+        {
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                Ray ray = cam.ScreenPointToRay(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f));
+                Vector3 d = ray.direction;
+                if (IsFinite(d) && d.sqrMagnitude > 0.0001f) return d.normalized;
+            }
+
+            Vector3 f = player.transform.forward;
+            if (!IsFinite(f) || f.sqrMagnitude < 0.0001f) f = Vector3.forward;
+            return f.normalized;
+        }
+
+        private static bool IsFinite(Vector3 v)
+        {
+            return !float.IsNaN(v.x) && !float.IsInfinity(v.x) &&
+                   !float.IsNaN(v.y) && !float.IsInfinity(v.y) &&
+                   !float.IsNaN(v.z) && !float.IsInfinity(v.z);
+        }
         public static void SpawnVisual(Vector3 position, Vector3 dirEuler, ulong ownerUid)
         {
             Vector3 dir = Quaternion.Euler(dirEuler) * Vector3.forward;
@@ -286,10 +332,10 @@ namespace PerfectVanish
             // so even unmodded clients render the bubblegum ball / smoke grenade smoke.
             if (version != FireballEffectVersion.Unity)
             {
-                if (_activeBalloon != null)
+                if (_activeBalloons.TryGetValue(ownerUid, out var balloon) && balloon != null)
                 {
-                    ScheduleBalloonBurst(_activeBalloon, position);
-                    _activeBalloon = null;
+                    ScheduleBalloonBurst(balloon, position);
+                    _activeBalloons.Remove(ownerUid);
                 }
                 else
                 {
@@ -377,7 +423,7 @@ namespace PerfectVanish
                 if (RoomManager.Instance != null)
                     RoomManager.Instance.BroadcastToAll(launch);
 
-                _activeBalloon = balloon;
+                _activeBalloons[ownerUid] = balloon;
                 Plugin.Log.LogInfo($"[Fireball] native balloon {balloonUnit} launched (uid {launch.balloonUID})");
             }
             catch (Exception e)

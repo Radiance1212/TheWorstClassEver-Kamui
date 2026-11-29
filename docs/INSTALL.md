@@ -8,7 +8,7 @@
 
 ## 安装
 
-1. 下载 `PerfectVanish-v0.1.7.zip`。
+1. 下载 `PerfectVanish-v0.1.8.zip`。
 2. 右键 → 全部解压。
 3. 把解压出来的文件**直接**复制到游戏根目录，和 `Worst Class Ever.exe` 同级（不要连外层文件夹一起）：
    - `winhttp.dll`

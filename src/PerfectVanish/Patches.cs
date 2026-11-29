@@ -203,6 +203,13 @@ namespace PerfectVanish
                 if (manager == null) return;
                 if (request.CreaterUID == manager.localPlayerUID) return;
 
+                if (request.EffectId == Fireball.RequestId)
+                {
+                    Vector3 dir = Quaternion.Euler(request.BornRotation) * Vector3.forward;
+                    Fireball.HandleRequest(request.CreaterUID, request.BornPosition, dir);
+                    return;
+                }
+
                 if (request.EffectId == Vanish.ConfigRequestId)
                 {
                     Vanish.SendHostConfig();
@@ -433,6 +440,7 @@ namespace PerfectVanish
     {
         private static bool Prefix(int cfgID, Vector3 pos, Vector3 rotation, ulong owerUID)
         {
+            if (cfgID == Fireball.RequestId) return false;
             if (cfgID == Fireball.SoundFxId)
             {
                 Fireball.PlayExplosionSound(pos);

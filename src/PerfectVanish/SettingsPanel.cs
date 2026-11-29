@@ -15,13 +15,14 @@ namespace PerfectVanish
         public static bool IsOpen => Instance != null && Instance._open;
 
         private const float PanelW = 960f;
-        private const float PanelH = 940f;
+        private const float PanelH = 990f;
 
         private GameObject _root;
         private GameObject _panel;
         private Font _font;
         private bool _open;
         private bool _rebind;
+        private bool _rebindFireball;
         private bool _refreshing;
 
         private Toggle _enabled;
@@ -36,6 +37,8 @@ namespace PerfectVanish
         private Slider _uses;
         private Button _keyButton;
         private Text _keyLabel;
+        private Button _fireballKeyButton;
+        private Text _fireballKeyLabel;
         private InputField _normalLine;
         private InputField _perfectLine;
 
@@ -134,6 +137,7 @@ namespace PerfectVanish
             _open = open;
             if (_root != null) _root.SetActive(open);
             _rebind = false;
+            _rebindFireball = false;
 
             if (open)
             {
@@ -150,12 +154,14 @@ namespace PerfectVanish
             Cursor.visible = true;
             if (Cursor.lockState != CursorLockMode.None) Cursor.lockState = CursorLockMode.None;
 
-            if (_rebind)
+            if (_rebind || _rebindFireball)
             {
                 if (Input.GetKeyDown(KeyCode.Escape))
                 {
                     _rebind = false;
+                    _rebindFireball = false;
                     RefreshKeyLabel();
+                    RefreshFireballKeyLabel();
                     return;
                 }
 
@@ -166,9 +172,15 @@ namespace PerfectVanish
                     if (code >= (int)KeyCode.Mouse0 && code <= (int)KeyCode.Mouse6) continue;
                     if (!Input.GetKeyDown(key)) continue;
 
-                    ModConfig.ActivateKey.Value = key;
+                    if (_rebindFireball)
+                        ModConfig.FireballKey.Value = key;
+                    else
+                        ModConfig.ActivateKey.Value = key;
+
                     _rebind = false;
+                    _rebindFireball = false;
                     RefreshKeyLabel();
+                    RefreshFireballKeyLabel();
                     return;
                 }
                 return;
@@ -230,6 +242,7 @@ namespace PerfectVanish
             BuildFireballStun(14);
             BuildFireballSpeed(15);
             BuildFireballEffect(16);
+            BuildFireballKey(17);
 
             var close = MakeButton(panel, "Close", "关闭", new Color(0.85f, 0.45f, 0.2f), () => SetOpen(false));
             SetRect((RectTransform)close.transform, PanelW - 160f, -(PanelH - 56f), 130f, 42f);
@@ -450,6 +463,24 @@ namespace PerfectVanish
 
             if (NetManager.Instance != null && !NetManager.Instance.IsHost())
                 _fireballFxButton.interactable = false;
+        }
+
+        private void BuildFireballKey(int index)
+        {
+            RowLabel(index, "\u706B\u9041\u6309\u952E");
+            _fireballKeyButton = MakeButton(_panel.transform, "FireballKey", ModConfig.FireballKey.Value.ToString(),
+                new Color(0.16f, 0.22f, 0.33f), () =>
+                {
+                    _rebindFireball = true;
+                    _fireballKeyLabel.text = "\u6309\u4EFB\u610F\u952E\u2026\uFF08Esc \u53D6\u6D88\uFF09";
+                });
+            SetRect((RectTransform)_fireballKeyButton.transform, 352f, -(78f + index * 46f) - 4f, 300f, 38f);
+            _fireballKeyLabel = _fireballKeyButton.GetComponentInChildren<Text>();
+        }
+
+        private void RefreshFireballKeyLabel()
+        {
+            if (_fireballKeyLabel != null) _fireballKeyLabel.text = ModConfig.FireballKey.Value.ToString();
         }
 
         private static string FireballFxText()
