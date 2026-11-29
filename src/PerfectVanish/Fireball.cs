@@ -23,6 +23,7 @@ namespace PerfectVanish
         private static int _balloonUnitId = -1;
         private static AudioClip _explosionClip;
         private static bool _explosionTried;
+        private static BalloonComponent _activeBalloon;
 
         public static bool CanCast
         {
@@ -74,6 +75,9 @@ namespace PerfectVanish
 
             var version = ModConfig.FireballEffect.Value;
             SpawnProjectile(spawn, dir, player.UID, false, version != FireballEffectVersion.Native);
+
+            if (version != FireballEffectVersion.Unity)
+                SpawnNativeBalloon(spawn, dir, player.UID);
 
             if (version != FireballEffectVersion.Native)
             {
@@ -281,7 +285,17 @@ namespace PerfectVanish
             // Native game assets: these FX ids are spawned through the game's own FX channel,
             // so even unmodded clients render the bubblegum ball / smoke grenade smoke.
             if (version != FireballEffectVersion.Unity)
-                SpawnNativeBurst(position, ownerUid);
+            {
+                if (_activeBalloon != null)
+                {
+                    ScheduleBalloonBurst(_activeBalloon, position);
+                    _activeBalloon = null;
+                }
+                else
+                {
+                    SpawnNativeBurst(position, ownerUid);
+                }
+            }
 
             // Unity placeholder: modded clients only.
             if (version != FireballEffectVersion.Native)
@@ -316,42 +330,89 @@ namespace PerfectVanish
                     FxManager.Instance.SpawnFxSync(bubbleFx, position, Vector3.zero, ownerUid, null);
                 }
 
-                int balloonUnit = FindBalloonUnitId();
-                if (balloonUnit > 0)
-                {
-                    var unit = UnitManager.Instance.CreateUnitAuto(
-                        balloonUnit, position + Vector3.up * 0.6f, Quaternion.identity.eulerAngles, null);
-
-                    var balloon = unit != null ? unit.GetComponent<BalloonComponent>() : null;
-                    if (balloon != null)
-                    {
-                        var roundsProp = typeof(BalloonComponent).GetProperty(
-                            "CompletedRounds", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                        int rounds = roundsProp != null ? (int)roundsProp.GetValue(balloon) : 0;
-
-                        var msg = new BalloonBurst_S2C
-                        {
-                            balloonUID = balloon.owner != null ? balloon.owner.UID : 0UL,
-                            position = position,
-                            chargeStage = rounds
-                        };
-
-                        // Let the balloon model render for a moment, then burst it through the
-                        // native CommitBurst path so clients see the original pop/smoke.
-                        var delay = unit.gameObject.AddComponent<BalloonBurstDelay>();
-                        delay.Balloon = balloon;
-                        delay.Message = msg;
-                        delay.Delay = 0.18f;
-
-                        Plugin.Log.LogInfo($"[Fireball] native balloon unit {balloonUnit} burst scheduled");
-                    }
-                }
-
-                Plugin.Log.LogInfo($"[Fireball] native burst smoke={NativeSmokeFxId} bubble={bubbleFx} balloon={balloonUnit}");
+                Plugin.Log.LogInfo($"[Fireball] native burst smoke={NativeSmokeFxId} bubble={bubbleFx}");
             }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("[Fireball] native burst failed: " + e.Message);
+            }
+        }
+
+        private static void SpawnNativeBalloon(Vector3 position, Vector3 direction, ulong ownerUid)
+        {
+            try
+            {
+                int balloonUnit = FindBalloonUnitId();
+                if (balloonUnit <= 0) return;
+
+                var unit = UnitManager.Instance.CreateUnitAuto(
+                    balloonUnit, position, Quaternion.LookRotation(direction, Vector3.up).eulerAngles, null);
+
+                var balloon = unit != null ? unit.GetComponent<BalloonComponent>() : null;
+                if (balloon == null) return;
+
+                float speed = Mathf.Max(5f, ModConfig.FireballSpeed.Value);
+                var launch = new BalloonLaunch_S2C
+                {
+                    balloonUID = balloon.owner != null ? balloon.owner.UID : 0UL,
+                    position = position,
+                    direction = direction,
+                    rootScale = Vector3.one,
+                    speed = speed,
+                    duration = 40f / speed,
+                    releaseScale = 1f,
+                    animationState = 0,
+                    animationTime = 0f,
+                    sentAt = 0.0,
+                    turnDirections = new[] { direction },
+                    turnIntervals = new[] { 0.05f },
+                    turnSpeed = 1f,
+                    deflateSpeed = 1f
+                };
+
+                var begin = typeof(BalloonComponent).GetMethod(
+                    "BeginFlight", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                begin?.Invoke(balloon, new object[] { launch });
+
+                if (RoomManager.Instance != null)
+                    RoomManager.Instance.BroadcastToAll(launch);
+
+                _activeBalloon = balloon;
+                Plugin.Log.LogInfo($"[Fireball] native balloon {balloonUnit} launched (uid {launch.balloonUID})");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] native balloon launch failed: " + e.Message);
+            }
+        }
+
+        private static void ScheduleBalloonBurst(BalloonComponent balloon, Vector3 position)
+        {
+            try
+            {
+                if (balloon == null || balloon.owner == null) return;
+
+                var roundsProp = typeof(BalloonComponent).GetProperty(
+                    "CompletedRounds", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                int rounds = roundsProp != null ? (int)roundsProp.GetValue(balloon) : 0;
+
+                var msg = new BalloonBurst_S2C
+                {
+                    balloonUID = balloon.owner.UID,
+                    position = position,
+                    chargeStage = rounds
+                };
+
+                var delay = balloon.owner.gameObject.AddComponent<BalloonBurstDelay>();
+                delay.Balloon = balloon;
+                delay.Message = msg;
+                delay.Delay = 0.18f;
+
+                Plugin.Log.LogInfo("[Fireball] native balloon burst scheduled");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] balloon burst schedule failed: " + e.Message);
             }
         }
 

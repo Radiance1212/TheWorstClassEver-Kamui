@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.7 — 2026-11-29
+
+- 原版气球改为**真正飞行的气球**：房主生成 `Balloon` 单位后调用 `BeginFlight` 并广播
+  `BalloonLaunch_S2C`，装/未装 mod 的客户端都能看到气球按方向飞出；命中时再 `CommitBurst`。
+- `Native` 模式只保留隐藏碰撞体，不再显示 Unity 橙色球。
+- 火球爆炸音效继续使用视频截取的 `fireball_explosion.wav`。
+- 适配正式版 build 26775687。
+
 ## 0.1.6 — 2026-11-26
 
 - `Native` 模式隐藏 Unity 橙色球体；爆点生成原版 `Balloon` 单位模型，延迟 0.18 秒再 `CommitBurst`，
