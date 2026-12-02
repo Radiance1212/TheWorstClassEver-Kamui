@@ -15,7 +15,7 @@ namespace PerfectVanish
         public static bool IsOpen => Instance != null && Instance._open;
 
         private const float PanelW = 960f;
-        private const float PanelH = 990f;
+        private const float PanelH = 940f;
 
         private GameObject _root;
         private GameObject _panel;

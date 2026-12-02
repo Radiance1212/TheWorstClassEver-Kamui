@@ -306,12 +306,6 @@ namespace PerfectVanish
                 return false;
             }
 
-            if (unit.isLocalPlayer && !CanHideLocalStun)
-            {
-                Plugin.Log.LogInfo("[Vanish] host mod not confirmed; keeping stun visible to stay in sync");
-                return false;
-            }
-
             if (!IsTarget(unit)) return false;
 
             if (IsControlled(unit))

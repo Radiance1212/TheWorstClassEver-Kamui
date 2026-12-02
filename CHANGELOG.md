@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.9 — 2026-12-02
+
+- 火遁只保留 Unity 特效：红色球体 + 橙黄爆炸粒子 + 视频截取音效；移除 Native/Both 分支和 F5 特效版本行。
+- 火遁眩晕修复：先调用 `TeacherStunComponent.GetStun()` 触发 `ApplyStunVisuals`，再用
+  `ApplyStun(duration)` 覆盖时长；同时通过 `StunFxId` 把眩晕同步给老师客户端。
+- 虚化无敌修复：移除 `CanHideLocalStun` 对本机 `TryNegateHit` / `OnResponseStunState` 的拦截，
+  恢复“按下 V 立即无敌、0.3 秒内命中升级完美”的本地判定。
+- F5 火遁按键行调整到索引 16，面板高度 940。
+
 ## 0.1.8 — 2026-11-29
 
 - 火遁改为**所有装了 mod 的玩家都能释放**：客户端把带位置/方向的请求发给房主，

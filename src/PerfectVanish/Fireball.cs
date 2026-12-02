@@ -17,6 +17,7 @@ namespace PerfectVanish
         public const int BurstFxId = 990021;
         public const int SoundFxId = 990022;
         public const int RequestId = 990023;
+        public const int StunFxId = 990024;
         public const int NativeSmokeFxId = 100001;
 
         private const float SphereRadius = 0.28f;
@@ -95,30 +96,23 @@ namespace PerfectVanish
 
         private static void ExecuteCast(ulong ownerUid, Vector3 spawn, Vector3 dir)
         {
-            var version = ModConfig.FireballEffect.Value;
-            SpawnProjectile(spawn, dir, ownerUid, false, version != FireballEffectVersion.Native);
+            SpawnProjectile(spawn, dir, ownerUid, false, true);
 
-            if (version != FireballEffectVersion.Unity)
-                SpawnNativeBalloon(spawn, dir, ownerUid);
-
-            if (version != FireballEffectVersion.Native)
+            try
             {
-                try
-                {
-                    Vector3 rot = Quaternion.LookRotation(dir, Vector3.up).eulerAngles;
-                    FxManager.Instance.SpawnFxSync(SpawnFxId, spawn, rot, ownerUid, null);
-                }
-                catch (Exception e)
-                {
-                    Plugin.Log.LogWarning("[Fireball] spawn sync failed: " + e.Message);
-                }
+                Vector3 rot = Quaternion.LookRotation(dir, Vector3.up).eulerAngles;
+                FxManager.Instance.SpawnFxSync(SpawnFxId, spawn, rot, ownerUid, null);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] spawn sync failed: " + e.Message);
             }
 
             var manager = UnitManager.Instance;
             if (manager != null && ownerUid == manager.localPlayerUID)
                 Hud.Toast("Fireball");
 
-            Plugin.Log.LogInfo($"[Fireball] cast  owner={ownerUid} fx={version}");
+            Plugin.Log.LogInfo($"[Fireball] cast  owner={ownerUid}");
         }
 
         private static Vector3 GetAimDirection(Unit player)
@@ -316,8 +310,6 @@ namespace PerfectVanish
         {
             if (!NetManager.Instance.IsHost()) return;
 
-            var version = ModConfig.FireballEffect.Value;
-
             PlayExplosionSound(position);
             try
             {
@@ -328,34 +320,15 @@ namespace PerfectVanish
                 Plugin.Log.LogWarning("[Fireball] sound sync failed: " + e.Message);
             }
 
-            // Native game assets: these FX ids are spawned through the game's own FX channel,
-            // so even unmodded clients render the bubblegum ball / smoke grenade smoke.
-            if (version != FireballEffectVersion.Unity)
+            SpawnSmoke(position);
+
+            try
             {
-                if (_activeBalloons.TryGetValue(ownerUid, out var balloon) && balloon != null)
-                {
-                    ScheduleBalloonBurst(balloon, position);
-                    _activeBalloons.Remove(ownerUid);
-                }
-                else
-                {
-                    SpawnNativeBurst(position, ownerUid);
-                }
+                FxManager.Instance.SpawnFxSync(BurstFxId, position, Vector3.zero, ownerUid, null);
             }
-
-            // Unity placeholder: modded clients only.
-            if (version != FireballEffectVersion.Native)
+            catch (Exception e)
             {
-                SpawnSmoke(position);
-
-                try
-                {
-                    FxManager.Instance.SpawnFxSync(BurstFxId, position, Vector3.zero, ownerUid, null);
-                }
-                catch (Exception e)
-                {
-                    Plugin.Log.LogWarning("[Fireball] burst sync failed: " + e.Message);
-                }
+                Plugin.Log.LogWarning("[Fireball] burst sync failed: " + e.Message);
             }
 
             StunTeachers(position);
@@ -529,39 +502,74 @@ namespace PerfectVanish
             try
             {
                 var manager = UnitManager.Instance;
-                if (manager == null || manager.unitsDict == null) return;
+                if (manager == null) return;
 
                 float radius = Mathf.Max(1f, ModConfig.FireballRadius.Value);
                 float duration = Mathf.Max(0.5f, ModConfig.FireballStunDuration.Value);
+                var seen = new HashSet<ulong>();
 
-                foreach (var unit in manager.unitsDict.Values)
+                void Check(Unit unit)
                 {
-                    if (unit == null || unit.IsDead || !unit.IsTeacher) continue;
-                    if (Vector3.Distance(unit.Position, position) > radius) continue;
+                    if (unit == null || unit.IsDead) return;
+                    if (!seen.Add(unit.UID)) return;
+                    if (!unit.IsTeacher) return;
+                    if (Vector3.Distance(unit.Position, position) > radius) return;
 
-                    var stun = unit.GetComponent<TeacherStunComponent>();
-                    if (stun == null) continue;
+                    ApplyTeacherStun(unit, duration);
 
-                    var method = typeof(TeacherStunComponent).GetMethod(
-                        "ApplyStun",
-                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-
-                    if (method != null)
-                        method.Invoke(stun, new object[] { duration });
-                    else
-                        stun.GetStun();
-
-                    Plugin.Log.LogInfo($"[Fireball] teacher stunned for {duration:F1}s");
-                    Hud.Toast($"火遁命中老师：眩晕 {duration:F1}s");
+                    try
+                    {
+                        FxManager.Instance.SpawnFxSync(
+                            StunFxId, unit.Position, Vector3.zero, unit.UID, null);
+                    }
+                    catch (Exception e)
+                    {
+                        Plugin.Log.LogWarning("[Fireball] stun sync failed: " + e.Message);
+                    }
                 }
+
+                if (manager.unitsDict != null)
+                    foreach (var unit in manager.unitsDict.Values) Check(unit);
+
+                if (manager.playerList != null)
+                    foreach (var unit in manager.playerList) Check(unit);
             }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("[Fireball] stun failed: " + e.Message);
             }
         }
-    }
 
+        /// <summary>Applies the vanilla teacher stun (visuals + state) and then overrides duration.</summary>
+        public static void ApplyTeacherStun(Unit unit, float duration)
+        {
+            if (unit == null) return;
+
+            try
+            {
+                var stun = unit.GetComponent<TeacherStunComponent>();
+                if (stun == null)
+                {
+                    Plugin.Log.LogWarning($"[Fireball] teacher {unit.UID} has no TeacherStunComponent");
+                    return;
+                }
+
+                // GetStun() runs ApplyStun + ApplyStunVisuals (animation/FSM), which is what
+                // makes the stun visible. ApplyStun alone only sets the remaining timer.
+                stun.GetStun();
+
+                var method = typeof(TeacherStunComponent).GetMethod(
+                    "ApplyStun", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                method?.Invoke(stun, new object[] { Mathf.Max(0.5f, duration) });
+
+                Plugin.Log.LogInfo($"[Fireball] teacher {unit.UID} stunned {duration:F1}s");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Fireball] teacher stun failed: " + e.Message);
+            }
+        }
+    }
     internal class BalloonBurstDelay : MonoBehaviour
     {
         public BalloonComponent Balloon;

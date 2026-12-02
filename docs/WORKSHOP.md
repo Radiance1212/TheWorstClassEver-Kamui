@@ -25,7 +25,7 @@ PerfectVanish\
 原生包已在本机实机跑通：
 
 ```
-[Mods] Loaded perfectvanish 0.1.8
+[Mods] Loaded perfectvanish 0.1.9
 [Mod:perfectvanish] [Info] [Vanish] native Harmony patches applied (18 ok, 0 failed)
 [Mod:perfectvanish] [Info] [Vanish] native loaded  scope=LocalPlayer mode=Auto
 [Mod:perfectvanish] [Info] [Vanish] mod ON

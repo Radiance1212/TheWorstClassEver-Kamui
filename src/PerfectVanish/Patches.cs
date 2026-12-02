@@ -37,7 +37,6 @@ namespace PerfectVanish
         private static bool Prefix(StudentStunComponent __instance, bool isStun, EStunType stunType)
         {
             if (!isStun) return true;
-            if (!Vanish.CanHideLocalStun) return true;
             try
             {
                 if (Vanish.TryNegateHit(__instance.owner))
@@ -440,6 +439,13 @@ namespace PerfectVanish
     {
         private static bool Prefix(int cfgID, Vector3 pos, Vector3 rotation, ulong owerUID)
         {
+            if (cfgID == Fireball.StunFxId)
+            {
+                var manager = UnitManager.Instance;
+                var teacher = manager != null ? manager.GetUnitByUID(owerUID) : null;
+                Fireball.ApplyTeacherStun(teacher, ModConfig.FireballStunDuration.Value);
+                return false;
+            }
             if (cfgID == Fireball.RequestId) return false;
             if (cfgID == Fireball.SoundFxId)
             {
