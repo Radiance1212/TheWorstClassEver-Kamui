@@ -539,6 +539,11 @@ namespace PerfectVanish
                     RoomManager.Instance.BroadcastToAll(new ElevatorTip_S2C { text = text });
                     Plugin.Log.LogInfo("[Vanish] test broadcast: " + text);
                 }
+                else if (perfect)
+                {
+                    Hud.ToastTop(text);
+                    Plugin.Log.LogInfo("[Vanish] local top announce: " + text);
+                }
                 else
                 {
                     Hud.Toast(text);
@@ -564,7 +569,7 @@ namespace PerfectVanish
                 if (now - _lastPerfectAnnounce < Mathf.Max(0f, ModConfig.CueCooldown.Value)) return;
                 _lastPerfectAnnounce = now;
 
-                Hud.Toast(FormatAnnounce(unit, format));
+                Hud.ToastTop(FormatAnnounce(unit, format));
             }
             catch (Exception e)
             {

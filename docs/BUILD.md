@@ -33,7 +33,7 @@ dotnet run --project .\tools\VerifyTargets -c Release -- `
 ## 打包发布
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.2.0
+powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.2.1
 ```
 
 脚本会：
@@ -41,7 +41,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.2.0
 1. Release 构建；
 2. 把 DLL 同步到 `dist\PerfectVanish\BepInEx\plugins\PerfectVanish`；
 3. 检查 `dist` 里的 BepInEx/素材是否齐全；
-4. 压缩成 `deliverables\PerfectVanish-v0.2.0.zip`；
+4. 压缩成 `deliverables\PerfectVanish-v0.2.1.zip`；
 5. 生成同名 `.sha256`。
 
 ## 目录约定

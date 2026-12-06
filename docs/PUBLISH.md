@@ -4,7 +4,7 @@
 
 | 渠道 | 适不适合 | 做法 |
 | --- | --- | --- |
-| 发朋友 | ✅ | 直接发 `PerfectVanish-v0.2.0.zip` + 安装说明 |
+| 发朋友 | ✅ | 直接发 `PerfectVanish-v0.2.1.zip` + 安装说明 |
 | GitHub | ✅ 推荐 | 仓库放源码，Release 放 zip |
 | Steam 指南（Guide） | ✅ 推荐 | 社区指南里放介绍 + GitHub 下载链接 |
 | Steam 创意工坊 | ❌ 当前不可行 | 游戏只有原生 mod 框架，BepInEx 插件装不进去；需要原生移植 |
@@ -13,7 +13,7 @@
 
 ## 一、发给朋友
 
-1. 用 `tools/package.ps1` 打包（或直接用 `deliverables/PerfectVanish-v0.2.0.zip`）。
+1. 用 `tools/package.ps1` 打包（或直接用 `deliverables/PerfectVanish-v0.2.1.zip`）。
 2. 把 zip 和 `docs/INSTALL.md` 一起发过去。
 3. 朋友解压到游戏根目录，启动后按 `F6` 开启、`F5` 设置。
 
@@ -39,7 +39,7 @@
 ```powershell
 git init
 git add .
-git commit -m "PerfectVanish 0.2.0"
+git commit -m "PerfectVanish 0.2.1"
 git branch -M main
 git remote add origin https://github.com/<你的用户名>/PerfectVanish.git
 git push -u origin main
@@ -56,14 +56,14 @@ git push -u origin main
 1. 先在本地打包：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.2.0
+powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.2.1
 ```
 
 2. GitHub 仓库页 → **Releases** → **Draft a new release**：
-   - Tag：`v0.2.0`
-   - Title：`PerfectVanish 0.2.0`
-   - 说明：直接贴 `CHANGELOG.md` 里 0.2.0 的内容
-   - 上传：`deliverables/PerfectVanish-v0.2.0.zip` 和 `.sha256`
+   - Tag：`v0.2.1`
+   - Title：`PerfectVanish 0.2.1`
+   - 说明：直接贴 `CHANGELOG.md` 里 0.2.1 的内容
+   - 上传：`deliverables/PerfectVanish-v0.2.1.zip` 和 `.sha256`
 3. Publish release。
 
 ### 4. 后续更新
@@ -71,7 +71,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.2.0
 ```powershell
 git add .
 git commit -m "适配 build xxxxx"
-git tag v0.2.0
+git tag v0.2.1
 git push
 git push --tags
 ```
