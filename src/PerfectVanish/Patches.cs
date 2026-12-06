@@ -202,6 +202,12 @@ namespace PerfectVanish
                 if (manager == null) return;
                 if (request.CreaterUID == manager.localPlayerUID) return;
 
+                if (request.EffectId == Vanish.FormatFxId)
+                {
+                    Vanish.HandleFormatPacket(request.CreaterUID, request.BornPosition, request.BornRotation);
+                    return;
+                }
+
                 if (request.EffectId == Fireball.RequestId)
                 {
                     Vector3 dir = Quaternion.Euler(request.BornRotation) * Vector3.forward;
@@ -218,7 +224,10 @@ namespace PerfectVanish
                 if (request.EffectId == EyeEffect.NormalId)
                     Vanish.MarkRemoteProtected(request.CreaterUID, ModConfig.NormalDuration.Value + 0.35f);
                 else if (request.EffectId == EyeEffect.PerfectIdA || request.EffectId == EyeEffect.PerfectIdB)
+                {
                     Vanish.MarkRemoteProtected(request.CreaterUID, ModConfig.PerfectDuration.Value + 0.35f);
+                    Vanish.BroadcastPerfectTip(request.CreaterUID);
+                }
             }
             catch (Exception e)
             {
@@ -469,6 +478,7 @@ namespace PerfectVanish
                 return false;
             }
             if (cfgID == Vanish.ConfigRequestId) return false;
+            if (cfgID == Vanish.FormatFxId) return false;
 
             bool normal = cfgID == EyeEffect.NormalId;
             bool perfect = cfgID == EyeEffect.PerfectIdA || cfgID == EyeEffect.PerfectIdB;
@@ -493,7 +503,6 @@ namespace PerfectVanish
                         EyeEffect.PlayPerfectSoundAt(unit.transform.position + Vector3.up * 1.2f,
                             cfgID == EyeEffect.PerfectIdB);
                         Driver.PlayVisuals(unit, ModConfig.PerfectDuration.Value);
-                        Vanish.AnnounceSpectator(unit);
                     }
                 }
                 else if (unit == null)

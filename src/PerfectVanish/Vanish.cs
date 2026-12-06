@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using BepInEx.Logging;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -37,11 +38,16 @@ namespace PerfectVanish
         public const int ConfigIdB = 990011;
         public const int ConfigIdC = 990012;
         public const int ConfigRequestId = 990013;
+        public const int FormatFxId = 990025;
 
         private static readonly Dictionary<ulong, float> _remoteProtectedUntil = new Dictionary<ulong, float>();
+        private static readonly Dictionary<ulong, string> _clientFormats = new Dictionary<ulong, string>();
+        private static readonly Dictionary<ulong, byte[]> _formatBuffers = new Dictionary<ulong, byte[]>();
+        private static readonly Dictionary<ulong, HashSet<int>> _formatReceived = new Dictionary<ulong, HashSet<int>>();
         private static float _hostConfigUntil = -1f;
         private static float _nextConfigSend;
         private static float _nextConfigRequest;
+        private static float _nextFormatSend;
 
         /// <summary>
         /// A client may only hide its local stun when the host is known to have the mod and
@@ -507,6 +513,12 @@ namespace PerfectVanish
         /// </summary>
         private static void Announce(Unit unit, bool perfect, bool force = false)
         {
+            if (perfect)
+            {
+                BroadcastPerfectTip(unit != null ? unit.UID : 0UL, force);
+                return;
+            }
+
             bool enabled = perfect ? ModConfig.AnnouncePerfect.Value : ModConfig.AnnounceNormal.Value;
             if (!enabled) return;
 
@@ -541,8 +553,7 @@ namespace PerfectVanish
                 }
                 else if (perfect)
                 {
-                    ShowNativeTip(text);
-                    Plugin.Log.LogInfo("[Vanish] local top announce: " + text);
+                    // Perfect tips are broadcast by the host with the trigger's own line.
                 }
                 else
                 {
@@ -608,11 +619,153 @@ namespace PerfectVanish
         /// every client and each modded one spawns the billboard on this unit; the game already
         /// skips the creator, so the host never sees it on themselves.
         /// </summary>
+        /// <summary>Clients periodically push their own perfect line to the host.</summary>
+        public static void TickFormatSync()
+        {
+            if (NetManager.Instance.IsHost()) return;
+            if (Time.unscaledTime < _nextFormatSend) return;
+            _nextFormatSend = Time.unscaledTime + 15f;
+            SendFormatNow();
+        }
+
+        /// <summary>Send the local perfect format to the host as 6-byte FX packets.</summary>
+        public static void SendFormatNow()
+        {
+            if (NetManager.Instance.IsHost()) return;
+
+            try
+            {
+                var manager = UnitManager.Instance;
+                if (manager == null) return;
+
+                string text = ModConfig.AnnounceFormatPerfect.Value ?? string.Empty;
+                byte[] bytes = Encoding.UTF8.GetBytes(text);
+                if (bytes.Length > 180) Array.Resize(ref bytes, 180);
+
+                int total = Math.Max(1, (bytes.Length + 3) / 4);
+                ulong uid = manager.localPlayerUID;
+
+                for (int i = 0; i < total; i++)
+                {
+                    int b0 = i * 4 < bytes.Length ? bytes[i * 4] : 0;
+                    int b1 = i * 4 + 1 < bytes.Length ? bytes[i * 4 + 1] : 0;
+                    int b2 = i * 4 + 2 < bytes.Length ? bytes[i * 4 + 2] : 0;
+                    int b3 = i * 4 + 3 < bytes.Length ? bytes[i * 4 + 3] : 0;
+                    int b4 = i * 6 + 4 < bytes.Length ? bytes[i * 6 + 4] : 0;
+                    int b5 = i * 6 + 5 < bytes.Length ? bytes[i * 6 + 5] : 0;
+
+                    FxManager.Instance.SpawnFxSync(FormatFxId,
+                        new Vector3(i, total, b0),
+                        new Vector3(b1, b2, b3),
+                        uid, null);
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Vanish] format sync failed: " + e.Message);
+            }
+        }
+
+        /// <summary>Host side: rebuild a client's perfect format from the byte packets.</summary>
+        public static void HandleFormatPacket(ulong uid, Vector3 pos, Vector3 rot)
+        {
+            if (!NetManager.Instance.IsHost() || uid == 0UL) return;
+
+            int index = Mathf.RoundToInt(pos.x);
+            int total = Mathf.RoundToInt(pos.y);
+            if (total < 1 || total > 64 || index < 0 || index >= total) return;
+
+            if (!_formatBuffers.TryGetValue(uid, out byte[] buffer) || buffer.Length != total * 4)
+            {
+                buffer = new byte[total * 4];
+                _formatBuffers[uid] = buffer;
+                _formatReceived[uid] = new HashSet<int>();
+            }
+
+            buffer[index * 4] = (byte)Mathf.Clamp(Mathf.RoundToInt(pos.z), 0, 255);
+            buffer[index * 4 + 1] = (byte)Mathf.Clamp(Mathf.RoundToInt(rot.x), 0, 255);
+            buffer[index * 4 + 2] = (byte)Mathf.Clamp(Mathf.RoundToInt(rot.y), 0, 255);
+            buffer[index * 4 + 3] = (byte)Mathf.Clamp(Mathf.RoundToInt(rot.z), 0, 255);
+            buffer[index * 6 + 4] = 0;
+            buffer[index * 6 + 5] = 0;
+
+            var received = _formatReceived[uid];
+            received.Add(index);
+
+            if (received.Count < total) return;
+
+            string text = Encoding.UTF8.GetString(buffer).TrimEnd('\0');
+            _clientFormats[uid] = text;
+            _formatBuffers.Remove(uid);
+            _formatReceived.Remove(uid);
+            Plugin.Log.LogInfo($"[Vanish] client format uid={uid}: {text}");
+        }
+
+        /// <summary>Host broadcasts the trigger's own perfect line to every client.</summary>
+        public static void BroadcastPerfectTip(ulong uid, bool force = false)
+        {
+            if (!NetManager.Instance.IsHost()) return;
+            if (!ModConfig.AnnouncePerfect.Value) return;
+
+            string format = null;
+            var manager = UnitManager.Instance;
+            if (manager != null && uid == manager.localPlayerUID)
+                format = ModConfig.AnnounceFormatPerfect.Value;
+            else
+                _clientFormats.TryGetValue(uid, out format);
+
+            if (string.IsNullOrEmpty(format))
+                format = ModConfig.AnnounceFormatPerfect.Value;
+            if (string.IsNullOrEmpty(format)) return;
+
+            float now = Time.unscaledTime;
+            if (!force && now - _lastPerfectAnnounce < Mathf.Max(0f, ModConfig.CueCooldown.Value))
+                return;
+            _lastPerfectAnnounce = now;
+
+            string name = GetUnitName(uid);
+            string text = string.Format(format, name);
+
+            try
+            {
+                if (RoomManager.Instance != null)
+                    RoomManager.Instance.BroadcastToAll(new ElevatorTip_S2C { text = text });
+
+                Plugin.Log.LogInfo($"[Vanish] perfect tip uid={uid}: {text}");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Vanish] perfect tip failed: " + e.Message);
+            }
+        }
+
+        private static string GetUnitName(ulong uid)
+        {
+            try
+            {
+                var manager = UnitManager.Instance;
+                var unit = manager != null ? manager.GetUnitByUID(uid) : null;
+                if (unit != null)
+                {
+                    var role = unit.GetData<RoleData>();
+                    if (role != null && !string.IsNullOrEmpty(role.NetData.Name))
+                        return role.NetData.Name;
+                }
+            }
+            catch
+            {
+            }
+            return "???";
+        }
+
         private static void BroadcastEye(Unit unit, Vector3? sourcePosition = null)
         {
             // Always send: the host uses this packet as the "client is phasing" claim even when
             // the local player turned the eye sprite off.
             if (unit == null) return;
+
+            if (!NetManager.Instance.IsHost())
+                SendFormatNow();
 
             try
             {
