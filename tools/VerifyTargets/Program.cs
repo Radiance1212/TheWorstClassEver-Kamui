@@ -20,6 +20,7 @@ class VerifyTargets
         CheckAny(module, "TeacherStunComponent", "GetStun", "System.Void");
         CheckAny(module, "TeacherStunComponent", "GetSlip", "System.Void");
         CheckAny(module, "TeacherStunComponent", "ApplyStun", "System.Void", "System.Single");
+        CheckAny(module, "ElevatorComponent", "DisplayButtonTip", "System.Void", "System.String");
         CheckAny(module, "UnitMessageHandler", "OnInkHit", "System.Void", "Mirror.NetworkConnectionToClient", "InkHitMessage");
         CheckAny(module, "UnitMessageHandler", "OnTaserImpact", "System.Void", "Mirror.NetworkConnectionToClient", "TaserImpact_C2S");
         Check(module, "CatchComponent", "CatchUnit", "System.Void", "Unit");

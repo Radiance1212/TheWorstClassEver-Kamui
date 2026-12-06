@@ -541,7 +541,7 @@ namespace PerfectVanish
                 }
                 else if (perfect)
                 {
-                    Hud.ToastTop(text);
+                    ShowNativeTip(text);
                     Plugin.Log.LogInfo("[Vanish] local top announce: " + text);
                 }
                 else
@@ -569,7 +569,7 @@ namespace PerfectVanish
                 if (now - _lastPerfectAnnounce < Mathf.Max(0f, ModConfig.CueCooldown.Value)) return;
                 _lastPerfectAnnounce = now;
 
-                Hud.ToastTop(FormatAnnounce(unit, format));
+                ShowNativeTip(FormatAnnounce(unit, format));
             }
             catch (Exception e)
             {
@@ -577,6 +577,23 @@ namespace PerfectVanish
             }
         }
 
+        private static void ShowNativeTip(string text)
+        {
+            try
+            {
+                var method = typeof(ElevatorComponent).GetMethod(
+                    "DisplayButtonTip", System.Reflection.BindingFlags.Static |
+                                       System.Reflection.BindingFlags.Public |
+                                       System.Reflection.BindingFlags.NonPublic);
+
+                if (method != null) method.Invoke(null, new object[] { text });
+                else Hud.ToastTop(text);
+            }
+            catch
+            {
+                Hud.ToastTop(text);
+            }
+        }
         private static string FormatAnnounce(Unit unit, string format)
         {
             string name = null;

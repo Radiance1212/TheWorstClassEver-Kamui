@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 — 2026-12-06
+
+- 完美虚化播报改用游戏原本的 `ElevatorComponent.DisplayButtonTip`（半透明白字黑底横幅），
+  每个客户端用自己的 `AnnounceFormatPerfect` 在本机显示。
+- 不再使用自绘的金色顶部文字；`Hud.ToastTop` 只作为反射失败时的 fallback。
+- 普通虚化仍只在左上角。
+
 ## 0.2.1 — 2026-12-06
 
 - 完美虚化播报改为每个装了 mod 的客户端用自己的 `AnnounceFormatPerfect` 在**屏幕上方居中**显示
