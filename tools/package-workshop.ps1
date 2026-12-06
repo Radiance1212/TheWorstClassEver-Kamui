@@ -33,6 +33,7 @@ Copy-Item (Join-Path $assetsSrc "perfect_alt.wav") (Join-Path $pkg "PerfectVanis
 Copy-Item (Join-Path $assetsSrc "normal.wav") (Join-Path $pkg "PerfectVanish") -Force
 Copy-Item (Join-Path $assetsSrc "fireball_explosion.wav") (Join-Path $pkg "PerfectVanish") -Force
 Get-ChildItem $assetsSrc -Filter "music_*.wav" | Copy-Item -Destination (Join-Path $pkg "PerfectVanish") -Force
+Copy-Item (Join-Path $assetsSrc "music_map.txt") (Join-Path $pkg "PerfectVanish") -Force
 
 # Keep the folder publishable as-is, but also produce a zip for backup.
 if (Test-Path $zip) { Remove-Item $zip -Force }
