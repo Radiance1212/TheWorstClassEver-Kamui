@@ -57,6 +57,8 @@ namespace PerfectVanish
         public static ConfigEntry<float> CueCooldown;
 
         public static ConfigEntry<bool> ShowHud;
+        public static ConfigEntry<int> MusicTrack;
+        public static ConfigEntry<float> MusicVolume;
 
         public static ConfigEntry<bool> VisualsEnabled;
         public static ConfigEntry<bool> SlowMotion;
@@ -74,7 +76,6 @@ namespace PerfectVanish
 
         public static ConfigEntry<float> DebugAutoPreview;
         public static ConfigEntry<bool> DebugScreenshot;
-        public static ConfigEntry<KeyCode> DebugEyeKey;
         public static ConfigEntry<bool> DebugMenuOnStart;
 
         public static ConfigEntry<KeyCode> FireballKey;
@@ -98,7 +99,10 @@ namespace PerfectVanish
             HudKey = cfg.Bind("General", "HudKey", KeyCode.F9, "Toggle the HUD.");
             ToggleKey = cfg.Bind("General", "ToggleKey", KeyCode.F6,
                 "Turn the whole mod on/off at runtime. Off is the default on a fresh install.");
-            MenuKey = cfg.Bind("General", "MenuKey", KeyCode.F5, "Open/close the in-game settings page.");
+            MenuKey = cfg.Bind("General", "MenuKey", KeyCode.F10, "Open/close the in-game settings page. Default F10.");
+
+            // Migrate the old F5 menu key to the new F10 default.
+            if (MenuKey.Value == KeyCode.F5) MenuKey.Value = KeyCode.F10;
 
             Mode = cfg.Bind("Timing", "Mode", VanishMode.Auto,
                 "Auto = trigger on every hit. Key = press to phase. KeyCooldown = press, then cooldown.");
@@ -142,13 +146,13 @@ namespace PerfectVanish
             EyeVolume = cfg.Bind("Visual", "EyeVolume", 0.8f, "Eye sound volume 0..1.");
 
             ShowHud = cfg.Bind("UI", "ShowHud", true, "Show mode / cooldown HUD.");
+            MusicTrack = cfg.Bind("Music", "Track", 0, "Selected music track index (0-7).");
+            MusicVolume = cfg.Bind("Music", "Volume", 0.7f, "Music volume 0..1.");
 
             DebugAutoPreview = cfg.Bind("Debug", "AutoPreviewAfter", 0f,
                 "Seconds after launch to trigger a preview automatically. 0 = off.");
             DebugScreenshot = cfg.Bind("Debug", "Screenshot", false,
                 "Save preview.png into the plugin folder when AutoPreviewAfter fires (for testing).");
-            DebugEyeKey = cfg.Bind("Debug", "EyePreviewKey", KeyCode.F11,
-                "Render the eye on yourself for tuning (position/size). Debug only.");
             DebugMenuOnStart = cfg.Bind("Debug", "MenuOnStart", false,
                 "Open the settings page once at launch (for UI testing).");
 

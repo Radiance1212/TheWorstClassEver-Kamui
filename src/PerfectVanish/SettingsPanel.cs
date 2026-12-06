@@ -39,6 +39,10 @@ namespace PerfectVanish
         private Text _keyLabel;
         private Button _fireballKeyButton;
         private Text _fireballKeyLabel;
+        private Button _musicButton;
+        private Text _musicLabel;
+        private Button _musicPlayButton;
+        private Button _musicStopButton;
         private InputField _normalLine;
         private InputField _perfectLine;
 
@@ -236,13 +240,12 @@ namespace PerfectVanish
             BuildUses(8);
             BuildNormalLine(9);
             BuildPerfectLine(10);
-            BuildScope(11);
-            BuildFireballCooldown(12);
-            BuildFireballRadius(13);
-            BuildFireballStun(14);
-            BuildFireballSpeed(15);
-            BuildFireballEffect(16);
-            BuildFireballKey(17);
+            BuildFireballCooldown(11);
+            BuildFireballRadius(12);
+            BuildFireballStun(13);
+            BuildFireballSpeed(14);
+            BuildFireballKey(15);
+            BuildMusic(16);
 
             var close = MakeButton(panel, "Close", "关闭", new Color(0.85f, 0.45f, 0.2f), () => SetOpen(false));
             SetRect((RectTransform)close.transform, PanelW - 160f, -(PanelH - 56f), 130f, 42f);
@@ -478,6 +481,32 @@ namespace PerfectVanish
             _fireballKeyLabel = _fireballKeyButton.GetComponentInChildren<Text>();
         }
 
+        private void BuildMusic(int index)
+        {
+            RowLabel(index, "\u6B4C\u66F2");
+            _musicButton = MakeButton(_panel.transform, "Music", MusicPlayer.CurrentName,
+                new Color(0.16f, 0.22f, 0.33f), () =>
+                {
+                    int next = (MusicPlayer.CurrentIndex + 1) % MusicPlayer.Names.Length;
+                    ModConfig.MusicTrack.Value = next;
+                    RefreshMusicLabel();
+                });
+            SetRect((RectTransform)_musicButton.transform, 352f, -(78f + index * 46f) - 4f, 200f, 38f);
+            _musicLabel = _musicButton.GetComponentInChildren<Text>();
+
+            _musicPlayButton = MakeButton(_panel.transform, "MusicPlay", "\u64AD\u653E",
+                new Color(0.18f, 0.32f, 0.24f), () => MusicPlayer.Play(MusicPlayer.CurrentIndex));
+            SetRect((RectTransform)_musicPlayButton.transform, 560f, -(78f + index * 46f) - 4f, 80f, 38f);
+
+            _musicStopButton = MakeButton(_panel.transform, "MusicStop", "\u505C\u6B62",
+                new Color(0.35f, 0.2f, 0.2f), MusicPlayer.Stop);
+            SetRect((RectTransform)_musicStopButton.transform, 648f, -(78f + index * 46f) - 4f, 80f, 38f);
+        }
+
+        private void RefreshMusicLabel()
+        {
+            if (_musicLabel != null) _musicLabel.text = MusicPlayer.CurrentName;
+        }
         private void RefreshFireballKeyLabel()
         {
             if (_fireballKeyLabel != null) _fireballKeyLabel.text = ModConfig.FireballKey.Value.ToString();

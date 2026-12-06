@@ -59,8 +59,6 @@ namespace PerfectVanish
             if (InputWatcher.Down(ModConfig.FireballKey.Value)) Fireball.Cast();
             if (InputWatcher.Down(ModConfig.PreviewKey.Value)) Vanish.Activate(VanishKind.Perfect, null, true, null, false);
             if (InputWatcher.Down(ModConfig.HudKey.Value)) Hud.Visible = !Hud.Visible;
-            if (InputWatcher.Down(KeyCode.F10)) Vanish.TestBroadcast();
-            if (InputWatcher.Down(ModConfig.DebugEyeKey.Value)) Vanish.PreviewEyeLocal();
 
             if (ModConfig.DebugAutoPreview.Value > 0f && !_autoPreviewed &&
                 Time.realtimeSinceStartup > ModConfig.DebugAutoPreview.Value)
