@@ -1,12 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
 namespace PerfectVanish
 {
-    /// <summary>Eight short music clips selectable from the F10 settings page.</summary>
+    /// <summary>Eight short music clips, local by default; the last living student can broadcast.</summary>
     internal static class MusicPlayer
     {
+        public const int RequestFxId = 990026;
+        public const int PlayFxId = 990027;
+
         public static readonly string[] Names =
         {
             "3c认证", "操作", "无限的生机", "拉拉又扯扯",
@@ -22,14 +26,30 @@ namespace PerfectVanish
         private static readonly AudioClip[] Clips = new AudioClip[Names.Length];
         private static AudioSource _source;
 
-        public static int CurrentIndex
+        public static int CurrentIndex => Mathf.Clamp(ModConfig.MusicTrack.Value, 0, Names.Length - 1);
+        public static string CurrentName => Names[CurrentIndex];
+
+        public static void Play(int index)
         {
-            get { return Mathf.Clamp(ModConfig.MusicTrack.Value, 0, Names.Length - 1); }
+            index = Mathf.Clamp(index, 0, Names.Length - 1);
+            PlayLocal(index);
+
+            bool canBroadcast = IsLastSurvivor(LocalUid());
+            Hud.Toast(canBroadcast ? "Music: room" : "Music: local");
+
+            if (!canBroadcast) return;
+
+            if (NetManager.Instance.IsHost()) BroadcastTrack(index);
+            else SendRequest(index);
         }
 
-        public static string CurrentName
+        public static void Stop()
         {
-            get { return Names[CurrentIndex]; }
+            StopLocal();
+            if (!IsLastSurvivor(LocalUid())) return;
+
+            if (NetManager.Instance.IsHost()) BroadcastTrack(-1);
+            else SendRequest(-1);
         }
 
         public static void NextAndPlay()
@@ -39,7 +59,56 @@ namespace PerfectVanish
             Play(next);
         }
 
-        public static void Play(int index)
+        /// <summary>Host side of a client request: only the last living student may broadcast.</summary>
+        public static void HandleRequest(ulong uid, int index)
+        {
+            if (!NetManager.Instance.IsHost()) return;
+            if (!IsLastSurvivor(uid)) return;
+            BroadcastTrack(index);
+        }
+
+        /// <summary>Client side of a host broadcast.</summary>
+        public static void HandlePlay(int index)
+        {
+            if (index >= 0) PlayLocal(index);
+            else StopLocal();
+        }
+
+        private static void BroadcastTrack(int index)
+        {
+            if (index >= 0) PlayLocal(index);
+            else StopLocal();
+
+            try
+            {
+                var manager = UnitManager.Instance;
+                ulong hostUid = manager != null ? manager.localPlayerUID : 0UL;
+                FxManager.Instance.SpawnFxSync(PlayFxId, new Vector3(index, 0f, 0f), Vector3.zero, hostUid, null);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Music] broadcast failed: " + e.Message);
+            }
+
+            Plugin.Log.LogInfo($"[Music] broadcast index={index}");
+        }
+
+        private static void SendRequest(int index)
+        {
+            try
+            {
+                var manager = UnitManager.Instance;
+                if (manager == null) return;
+                FxManager.Instance.SpawnFxSync(RequestFxId, new Vector3(index, 0f, 0f), Vector3.zero,
+                    manager.localPlayerUID, null);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Music] request failed: " + e.Message);
+            }
+        }
+
+        private static void PlayLocal(int index)
         {
             index = Mathf.Clamp(index, 0, Names.Length - 1);
             EnsureSource();
@@ -48,21 +117,57 @@ namespace PerfectVanish
             var clip = Load(index);
             if (clip == null)
             {
-                Hud.Toast("Music file missing: " + Files[index]);
+                Hud.Toast("Music missing: " + Files[index]);
                 return;
             }
+
+            ModConfig.MusicTrack.Value = index;
+            if (_source.clip == clip && _source.isPlaying) return;
 
             _source.Stop();
             _source.clip = clip;
             _source.volume = Mathf.Clamp01(ModConfig.MusicVolume.Value);
             _source.Play();
-            ModConfig.MusicTrack.Value = index;
-            Plugin.Log.LogInfo($"[Music] playing {index}: {Names[index]}");
+            Plugin.Log.LogInfo($"[Music] play local {index}: {Names[index]}");
         }
 
-        public static void Stop()
+        private static void StopLocal()
         {
             if (_source != null) _source.Stop();
+        }
+
+        private static ulong LocalUid()
+        {
+            var manager = UnitManager.Instance;
+            return manager != null ? manager.localPlayerUID : 0UL;
+        }
+
+        private static bool IsLastSurvivor(ulong uid)
+        {
+            if (uid == 0UL) return false;
+
+            var manager = UnitManager.Instance;
+            if (manager == null) return false;
+
+            int alive = 0;
+            ulong last = 0UL;
+            var seen = new HashSet<ulong>();
+
+            void Check(Unit unit)
+            {
+                if (unit == null || unit.IsDead) return;
+                if (!unit.isPlayer) return;
+                if (!seen.Add(unit.UID)) return;
+                alive++;
+                last = unit.UID;
+            }
+
+            if (manager.unitsDict != null)
+                foreach (var unit in manager.unitsDict.Values) Check(unit);
+            if (manager.playerList != null)
+                foreach (var unit in manager.playerList) Check(unit);
+
+            return alive == 1 && last == uid;
         }
 
         private static void EnsureSource()

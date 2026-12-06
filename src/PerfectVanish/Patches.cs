@@ -202,6 +202,12 @@ namespace PerfectVanish
                 if (manager == null) return;
                 if (request.CreaterUID == manager.localPlayerUID) return;
 
+                if (request.EffectId == MusicPlayer.RequestFxId)
+                {
+                    MusicPlayer.HandleRequest(request.CreaterUID, Mathf.RoundToInt(request.BornPosition.x));
+                    return;
+                }
+
                 if (request.EffectId == Vanish.FormatFxId)
                 {
                     Vanish.HandleFormatPacket(request.CreaterUID, request.BornPosition, request.BornRotation);
@@ -475,6 +481,12 @@ namespace PerfectVanish
             if (cfgID == Vanish.ConfigIdA || cfgID == Vanish.ConfigIdB || cfgID == Vanish.ConfigIdC)
             {
                 Vanish.ReceiveHostConfig(cfgID, rotation);
+                return false;
+            }
+            if (cfgID == MusicPlayer.RequestFxId) return false;
+            if (cfgID == MusicPlayer.PlayFxId)
+            {
+                MusicPlayer.HandlePlay(Mathf.RoundToInt(pos.x));
                 return false;
             }
             if (cfgID == Vanish.ConfigRequestId) return false;
