@@ -23,7 +23,7 @@
 
 ## 安装（玩家）
 
-1. 下载 Releases 里的 `PerfectVanish-v0.1.9.zip`。
+1. 下载 Releases 里的 `PerfectVanish-v0.2.0.zip`。
 2. 解压后把里面的文件复制到游戏根目录，和 `Worst Class Ever.exe` 同级（覆盖 `BepInEx`、`winhttp.dll` 等）。
 3. 启动游戏，进房间后按 **`F6`** 开启（默认关闭），按 **`F5`** 打开设置页。
 
@@ -59,7 +59,7 @@ dotnet run --project .\tools\VerifyTargets -c Release -- "D:\steam\steamapps\com
 更完整的说明见 [docs/BUILD.md](docs/BUILD.md)。打包发布用：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.1.9
+powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.2.0
 ```
 
 ## 目录

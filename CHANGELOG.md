@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 — 2026-12-06
+
+- 修复“虚化瞬间被老师快速抓住”：所有客户端收到普通/完美 FX 后都会标记该 UID 为保护状态，
+  客户端老师的 `CatchComponent.CatchUnit` 也会被拦截，不再只有房主端有效。
+- 如果老师在 FX 到达前已经抓住，`MarkRemoteProtected` 会在收到 FX 时调用
+  `CatchComponent.ReleaseUnit(false, true)` 立刻释放，处理同帧竞态。
+- `TryNegateHit` 的远端保护不再要求本机是房主；任意客户端都能拒绝已公告虚化的抓取。
+- 保持 0.1.9 的本地无敌判定（不再被 `CanHideLocalStun` 拦截）。
+
 ## 0.1.9 — 2026-12-02
 
 - 火遁只保留 Unity 特效：红色球体 + 橙黄爆炸粒子 + 视频截取音效；移除 Native/Both 分支和 F5 特效版本行。

@@ -482,11 +482,13 @@ namespace PerfectVanish
                 {
                     if (normal)
                     {
+                        Vanish.MarkRemoteProtected(unit.UID, ModConfig.NormalDuration.Value + 0.35f);
                         if (ModConfig.ShowEye.Value) EyeEffect.PlayNormal(unit, rotation, false);
                         EyeEffect.PlayNormalSoundAt(unit.transform.position + Vector3.up * 1.2f);
                     }
                     else
                     {
+                        Vanish.MarkRemoteProtected(unit.UID, ModConfig.PerfectDuration.Value + 0.35f);
                         if (ModConfig.ShowEye.Value) EyeEffect.Play(unit, rotation);
                         EyeEffect.PlayPerfectSoundAt(unit.transform.position + Vector3.up * 1.2f,
                             cfgID == EyeEffect.PerfectIdB);

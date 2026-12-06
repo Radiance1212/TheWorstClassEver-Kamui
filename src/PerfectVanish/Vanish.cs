@@ -173,14 +173,39 @@ namespace PerfectVanish
         /// also swallow the control. The client's normal/perfect FX request doubles as the
         /// "I am phasing" claim; the host keeps the UID protected for that duration.
         /// </summary>
-        public static void MarkRemoteProtected(ulong uid, float duration)        {
+        public static void MarkRemoteProtected(ulong uid, float duration)
+        {
             if (uid == 0UL || !ModConfig.Enabled.Value) return;
-            if (!NetManager.Instance.IsHost()) return;
 
             float until = Time.unscaledTime + Mathf.Max(0.2f, duration);
             if (_remoteProtectedUntil.TryGetValue(uid, out float old) && old >= until) return;
             _remoteProtectedUntil[uid] = until;
             Plugin.Log.LogInfo($"[Vanish] remote protection marked uid={uid} for {duration:F2}s");
+
+            // A teacher may have grabbed in the same frame, before this packet arrived.
+            // Release that grab so the vanish still wins the race.
+            var manager = UnitManager.Instance;
+            var unit = manager != null ? manager.GetUnitByUID(uid) : null;
+            if (unit != null) ReleaseIfCaught(unit);
+        }
+
+        private static void ReleaseIfCaught(Unit unit)
+        {
+            try
+            {
+                var be = unit.GetComponent<BeCatchedComponent>();
+                if (be == null || be.catcher == null) return;
+
+                var catcher = be.catcher.GetComponent<CatchComponent>();
+                if (catcher == null) return;
+
+                catcher.ReleaseUnit(false, true);
+                Plugin.Log.LogInfo($"[Vanish] released quick grab on uid={unit.UID}");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Vanish] release quick grab failed: " + e.Message);
+            }
         }
 
         private static bool IsRemoteProtected(ulong uid)
@@ -295,9 +320,8 @@ namespace PerfectVanish
 
             if (!unit.isLocalPlayer)
             {
-                // The host is the authority: only suppress a remote unit when that client
-                // announced a vanish through the FX channel.
-                if (!NetManager.Instance.IsHost()) return false;
+                // Every client that received the vanish claim must also refuse to grab it,
+                // otherwise a client-side teacher can beat the host's suppression.
                 if (IsRemoteProtected(unit.UID))
                 {
                     Plugin.Log.LogInfo("[Vanish] remote protected, control swallowed");
