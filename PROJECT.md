@@ -1,8 +1,9 @@
 # PerfectVanish — 项目说明
 
 《我带过的最差一届》正式版（Steam App ID 5175310，build 26775687，Unity 2022.3.62f3 / Mono）的 BepInEx 5 插件。
-粉笔命中学生的瞬间触发「完美虚化」：取消这次命中、短时间内无敌 + 加速，并带时缓 / 压暗 / 紫光表现；
-房主触发时，其他玩家会在其身上看到一圈写轮眼，同时全房间收到一条文字通知（不再生成烟雾）。
+粉笔/控制命中玩家的瞬间触发「完美虚化」：取消这次命中、短时间内无敌 + 加速，并带时缓 / 压暗 / 紫光表现；
+装了 mod 的其他玩家会在其身上看到写轮眼，完美播报由房主用游戏原生横幅发给所有人。
+0.4.0 还包含原生工坊移植版、火遁和 8 段可选音乐。
 
 游戏安装在：`D:\steam\steamapps\common\Worst Class Ever`
 
@@ -15,11 +16,15 @@ src\PerfectVanish\        插件源码（.NET Framework 4.7.2，net472）
   Vanish.cs               状态机：完美窗口、无敌、冷却、目标判定、广播
   VanishVisuals.cs        时缓 / 压暗 / 紫光，含 Time.timeScale 看门狗
   EyeEffect.cs            他人视角的写轮眼：图集动画 + 音效 + FX 同步接收
+  Fireball.cs             火遁：Unity 球体/爆炸粒子、房主命中校验、老师眩晕同步
+  MusicPlayer.cs          8 段音乐：本地播放、最后存活者广播、WAV 解析
+  SettingsPanel.cs        F10 设置页（数值 / 改键 / 火遁 / 音乐）
   Patches.cs              Harmony 补丁（眩晕、抓取、墨水瓶、移速、FX、UpdateManager）
   ModConfig.cs            全部可调项
   Hud.cs / InputWatcher.cs
 tools\IlDump\             反编译辅助：导出类型/方法/IL
 tools\VerifyTargets\      游戏更新后校验所有补丁目标是否还存在
+src\PerfectVanish.Native\ 原生 ModAPI / 创意工坊移植版（IMod 入口）
 analysis\                 反编译产物（wce-index.txt + 各方法的 IL）
 dist\PerfectVanish\       可分发目录（BepInEx + 插件 + 图集/音效）
 deliverables\             打包好的 zip 与实机截图
@@ -59,7 +64,10 @@ Copy-Item .\src\PerfectVanish\bin\Release\PerfectVanish.dll "D:\steam\steamapps\
 | `F7` | 局内切换 Auto → Key → KeyCooldown |
 | `F8` | 完整虚化预览（本地全表现 + 给其他人同步写轮眼和通知），手动触发**绕过限流** |
 | `F9` | HUD 开关 |
-| `F10` | 只发通知，不触发虚化（联机自检），**绕过限流** |
+| `F10` | 设置页（CD、按键、火遁、音乐等）；旧配置里的 F5 自动迁移 |
+| `R` | 火遁（所有装了 mod 的玩家可用，房主校验命中） |
+
+旧的 `F10` 联机自检与 `F11` 写轮眼预览已移除。
 
 ## 原理要点
 
@@ -156,7 +164,7 @@ Copy-Item .\src\PerfectVanish\bin\Release\PerfectVanish.dll "D:\steam\steamapps\
 
 ## 11.7 设置页面 / 普通·完美拆分
 
-- 新增 `SettingsPanel.cs`：UGUI 面板（F5 开关），参照游戏设置页的暗色面板 + 左标签右控件布局。
+- 新增 `SettingsPanel.cs`：UGUI 面板（现在是 F10 开关，旧配置 F5 自动迁移），参照游戏设置页的暗色面板 + 左标签右控件布局。
   可调：开关、虚化 CD、触发按键（改绑）、判定窗口、普通时长/倍率、完美时长/倍率、
   单局完美次数（0=无限）、释放台词、触发台词。改动即时写回 cfg。
 - 普通/完美拆分：`PressKey` 只进入普通相位（`NormalDuration` / `NormalSpeedMultiplier`）；
@@ -201,6 +209,7 @@ Copy-Item .\src\PerfectVanish\bin\Release\PerfectVanish.dll "D:\steam\steamapps\
   不再广播“倒地”状态，解决“别人看你倒地、你自己能走”。
 - 客户端只有在收到房主配置后才隐藏本地眩晕（`CanHideLocalStun`），房主没装 mod 时不单方面隐藏，避免分叉。
 - 普通播报只在本地 `Hud.Toast`；完美播报由每个装了 mod 的客户端在收到 FX 后用**自己的** `AnnounceFormatPerfect` 本地显示。
+  （0.2.3 起完美播报改为触发者文案经房主原生横幅广播给所有人，详见 CHANGELOG。）
 - 房主每 10 秒用私有 FX id `990010/990011/990012` 下发 CD、普通/完美时长与倍率、窗口、次数、时缓参数；
   成员设置页滑条 `interactable=false`。
 - 老师：`IsTarget` 允许 `IsTeacher`；新增 `TeacherStunComponent.GetStun/GetSlip/ApplyStun` 与

@@ -1,13 +1,17 @@
 # 发布指南：朋友 / GitHub / Steam
 
+当前版本：**0.4.0**，适配正式版 **build 26775687**。
+
 ## 先看结论
 
 | 渠道 | 适不适合 | 做法 |
 | --- | --- | --- |
 | 发朋友 | ✅ | 直接发 `PerfectVanish-v0.4.0.zip` + 安装说明 |
 | GitHub | ✅ 推荐 | 仓库放源码，Release 放 zip |
-| Steam 指南（Guide） | ✅ 推荐 | 社区指南里放介绍 + GitHub 下载链接 |
-| Steam 创意工坊 | ❌ 当前不可行 | 游戏只有原生 mod 框架，BepInEx 插件装不进去；需要原生移植 |
+| Steam 指南（Guide） | ✅ 推荐 | 社区指南放介绍 + GitHub 下载链接 |
+| Steam 创意工坊 | ✅ 原生版 | 用原生 ModAPI 移植版，见 [WORKSHOP.md](WORKSHOP.md) |
+
+BepInEx 版和原生工坊版功能一致；工坊只能上传原生版（`src/PerfectVanish.Native`）。
 
 ---
 
@@ -15,7 +19,7 @@
 
 1. 用 `tools/package.ps1` 打包（或直接用 `deliverables/PerfectVanish-v0.4.0.zip`）。
 2. 把 zip 和 `docs/INSTALL.md` 一起发过去。
-3. 朋友解压到游戏根目录，启动后按 `F6` 开启、`F5` 设置。
+3. 朋友解压到游戏根目录，启动后按 `F6` 开启、**`F10`** 设置。
 
 包里的 `install.bat` 可以双击安装：按提示填游戏目录即可。
 
@@ -23,35 +27,19 @@
 
 ## 二、GitHub
 
-### 1. 准备
+仓库：https://github.com/Radiance1212/TheWorstClassEver-Kamui
 
-- 安装 [Git](https://git-scm.com/download/win)（或 GitHub Desktop）。
-- 注册 GitHub 账号。
-- 在 GitHub 网页点 **New repository**：
-  - 名字：`PerfectVanish`
-  - 可见性：Public（想先私有也行）
-  - 不要勾选自动生成 README（本地已有）
-
-### 2. 首次提交
-
-在项目根目录（`hapi1-202611`）打开 PowerShell：
+### 1. 提交源码
 
 ```powershell
-git init
 git add .
-git commit -m "PerfectVanish 0.4.0"
-git branch -M main
-git remote add origin https://github.com/<你的用户名>/PerfectVanish.git
-git push -u origin main
+git commit -m "说明这次改了什么"
+git push
 ```
 
-> 如果 `git commit` 报“请配置身份”：
-> ```powershell
-> git config --global user.name "你的名字"
-> git config --global user.email "你的邮箱"
-> ```
+`.gitignore` 已排除 `deliverables/`、`analysis/`、`bin/`、`obj/` 和游戏开发套件。
 
-### 3. 打 Release
+### 2. 打 Release
 
 1. 先在本地打包：
 
@@ -62,23 +50,25 @@ powershell -ExecutionPolicy Bypass -File .\tools\package.ps1 -Version 0.4.0
 2. GitHub 仓库页 → **Releases** → **Draft a new release**：
    - Tag：`v0.4.0`
    - Title：`PerfectVanish 0.4.0`
-   - 说明：直接贴 `CHANGELOG.md` 里 0.4.0 的内容
+   - 说明：贴 `CHANGELOG.md` 里 0.4.0 的内容
    - 上传：`deliverables/PerfectVanish-v0.4.0.zip` 和 `.sha256`
 3. Publish release。
 
-### 4. 后续更新
+> 上传 Release 附件需要登录 GitHub 网页；命令行没有配置 GitHub CLI / token 时无法自动完成。
+
+### 3. 后续更新
 
 ```powershell
 git add .
 git commit -m "适配 build xxxxx"
-git tag v0.4.0
+git tag v0.4.1
 git push
 git push --tags
 ```
 
 然后在 Releases 里再发一版。
 
-### 5. 仓库里不要放什么
+### 4. 仓库里不要放什么
 
 - `analysis/`（IL 转储，几十 MB）
 - `deliverables/`（zip、截图；用 Release 附件）
@@ -90,19 +80,17 @@ git push --tags
 
 ## 三、Steam 指南（Guide）
 
-创意工坊不行，但**社区指南**可以放外链，是最接近“在 Steam 上发布”的方式。
-
 1. 打开游戏的社区中心：
    `https://steamcommunity.com/app/5175310/guides/`
 2. 右上角 **Create Guide**（创建指南）。
 3. 标题：`PerfectVanish 完美虚化 Mod 安装教程`
 4. 内容建议：
    - 一句话介绍
-   - 前置：正式版 build 26557137
+   - 前置：正式版 build 26775687
    - 下载：GitHub Release 链接
-   - 安装：解压到游戏根目录 → 启动 → `F6` 开启 → `F5` 设置
-   - 按键表
-   - 已知限制（没装 mod 的人只看到文字）
+   - 安装：解压到游戏根目录 → 启动 → `F6` 开启 → `F10` 设置
+   - 按键表（`V` 虚化、`R` 火遁、F10 音乐/设置）
+   - 已知限制（没装 mod 的人看不到写轮眼/特效，也听不到音乐）
    - 卸载方法
 5. 上传 1–2 张截图（`docs/images/sharingan.png` 或游戏内截图）。
 6. 语言选 Chinese，发布。
@@ -110,30 +98,16 @@ git push --tags
 
 ---
 
-## 四、Steam 创意工坊（为什么不行）
+## 四、Steam 创意工坊（原生版）
 
-本作确实有原生 mod 框架：`WorstClassEver.Modding`
+BepInEx 版不能直接上传工坊，但项目里已经有原生 ModAPI 移植版：
 
-- `ModManifest`：`id / name / version / apiVersion / assembly / entryType / dependencies`
-- `ModRuntime`：加载 `IMod` 程序集、JSON 覆盖、依赖
-- `ModWorkshopClient`：检查 AppID 5175310、订阅/下载/安装 Workshop 内容
+- 源码：`src/PerfectVanish.Native/`（入口 `PerfectVanish.NativeEntry : WorstClassEver.ModAPI.IMod`）
+- 成品：`deliverables/workshop/PerfectVanish/`
+- 当前已发布条目：`3840244417`
+- 上传工具：`sdk/DeveloperKit/WorstClassEver.WorkshopUploader.exe`（需要 Steam 登录，在 GUI 里手动确认）
 
-但：
-
-1. **游戏只实现了 Workshop 的“订阅/下载”**，没有上传/发布入口（没有 `CreateItem` / `SubmitItemUpdate` 的工坊上传流程）。
-2. **Workshop 内容会装到** `steamapps/workshop/content/5175310/<id>/`，而 BepInEx 必须写进游戏根目录（`winhttp.dll`、`doorstop_config.ini`、`BepInEx/`）——Workshop 包做不到。
-3. 原生 mod 只加载 `manifest.json` + `IMod` 程序集，**不会加载 BepInEx 插件**。
-
-所以：**这个 BepInEx 版本不能直接上创意工坊。**
-
-如果以后一定要上工坊，需要另做一个**原生 ModAPI 移植版**：
-
-- 用 `WorstClassEver.ModAPI.IMod` 重写入口；
-- 打包 `manifest.json` + `Assembly`；
-- 用 Steamworks `ISteamUGC`（或 SteamCMD `workshop_build_item`，AppID 5175310）上传；
-- 但原生框架能不能做 Harmony 补丁、能不能覆盖 UI，需要单独验证，工作量不小。
-
-现阶段建议：**GitHub Release + Steam 指南**。
+完整步骤见 [WORKSHOP.md](WORKSHOP.md)。BepInEx 版与工坊版不要同时启用。
 
 ---
 
@@ -141,10 +115,10 @@ git push --tags
 
 - [ ] `dotnet build` 0 警告 0 错误
 - [ ] `VerifyTargets` 输出 `ALL TARGETS OK`
-- [ ] 进游戏按 `F6`、`F5`、`F11` 自测
+- [ ] 进游戏按 `F6`、`F10`、`V`、`R` 自测（F10 里试播放/停止音乐）
 - [ ] `tools/package.ps1` 生成 zip + `.sha256`
 - [ ] 解压 zip 到干净目录，确认结构完整
 - [ ] README 的 build 号 / 版本号更新
-- [ ] GitHub Release 上传 zip + sha256
-- [ ] Steam 指南发布并回链
-- [ ] 在 README 里写清楚“没装 mod 的人只能看到文字”
+- [ ] GitHub Release 上传 zip + sha256（手动）
+- [ ] Steam 指南发布并回链（手动）
+- [ ] 工坊原生版用同一个版本号重新上传（需要时，手动）

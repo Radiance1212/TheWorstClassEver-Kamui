@@ -17,10 +17,13 @@ PerfectVanish\
    ├─ sharingan_atlas.png
    ├─ sharingan.wav
    ├─ perfect_alt.wav
-   └─ normal.wav
+   ├─ normal.wav
+   ├─ fireball_explosion.wav
+   ├─ music_*.wav（8 段）
+   └─ music_map.txt
 ```
 
-## 本地实测结果（2026-11-15）
+## 本地实测结果（2026-12-08）
 
 原生包已在本机实机跑通：
 
@@ -37,7 +40,7 @@ PerfectVanish\
 1. 暂时禁用 BepInEx 版（把 `BepInEx\plugins\PerfectVanish` 改名），避免两套补丁同时生效。
 2. 把 `deliverables\workshop\PerfectVanish` 整个复制到 `Worst Class Ever\Mods\PerfectVanish`。
 3. 启动游戏 → 模组面板里勾选并保存 → 重启。
-4. 进房间按 `F6` 开启，`F5` 设置，`V` 试普通/完美。
+4. 进房间按 `F6` 开启，**`F10`** 设置；`V` 试普通/完美，`R` 火遁，F10 里可选曲播放/停止。
 5. 看模组面板的加载状态和报错；日志里应有 `[Vanish] native loaded` 和 `native Harmony patches applied`。
 
 如果加载失败，把模组面板的完整报错发我。
@@ -58,5 +61,11 @@ PerfectVanish\
 
 - `mod.json` 的 `apiVersion` 必须是 `1`（游戏只接受 1）。
 - `entryType` 必须是 `PerfectVanish.NativeEntry`，`assembly` 必须是 `PerfectVanishNative.dll`。
-- 原生版还没在游戏里实机跑过；先本地测，再上传。
 - 上传必须由你的 Steam 账号在 GUI 里确认，我无法代点。
+
+## 当前发布状态
+
+- 已发布条目：`3840244417`（`deliverables\workshop\PerfectVanish.workshop.json` 里记录的 PublishedFileId）。
+- 本机 Steam 订阅目录 `steamapps\workshop\content\5175310\3840244417` 已包含 0.4.0 的原生 DLL 与全部 8 段音乐。
+- 本地 `Mods\PerfectVanish` 已从旧的 0.1.8 更新为 0.4.0（与 `deliverables\workshop\PerfectVanish` 一致）。
+- 如果还要更新工坊文字/封面/版本，需要按上面的步骤启动上传器手动确认。
